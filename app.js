@@ -6,14 +6,10 @@
   const caption = document.getElementById('preview-caption');
   const announce = document.getElementById('announcement');
   const ASSET = 'assets/';
-  const knownFlags = {
-    jo:{src:ASSET+'list1-imgFifaFlagsJorJordan1.svg',width:100,height:66.67},
-    de:{src:ASSET+'list1-imgFifaFlagsGerGermany1.svg',width:100,height:66.67}
-  };
   const countries=[
     ['jo','Jordan','约旦'],['de','Germany','德国'],['fr','France','法国'],
     ['cz','Czechia','捷克'],['hr','Croatia','克罗地亚'],['ba','Bosnia And Herzegovina','波黑'],
-    ['be','Belgium','比利时'],['at','Austria','奥地利'],['gb','England','英格兰'],
+    ['be','Belgium','比利时'],['at','Austria','奥地利'],['eng','England','英格兰'],
     ['pt','Portugal','葡萄牙'],['tr','Türkiye','土耳其'],['ch','Switzerland','瑞士'],
     ['qa','Qatar','卡塔尔'],['sa','Saudi Arabia','沙特阿拉伯'],['py','Paraguay','巴拉圭'],
     ['ar','Argentina','阿根廷']
@@ -41,32 +37,12 @@
   function emblem(){
     return '<div class="emblem" role="img" aria-label="FIFA World Cup 2026">'+img(ASSET+'list1-imgWorldCupEmblem.png','','')+'</div>';
   }
-  function flagData(code){return knownFlags[code]||(window.FLAG_ASSETS||{})[code];}
-  function flagAtlas(d,cls){
-    const a=d.atlas;
-    return '<div class="'+cls+' atlas-clip" aria-hidden="true">'+img(a.src,'','').replace('<img ','<img style="width:'+a.widthPercent+'%;height:'+a.heightPercent+'%;left:'+a.leftPercent+'%;top:'+a.topPercent+'%;" ')+'</div>';
-  }
-  function countryFlag(code){
-    if(code==='be'||code==='ch')return '<div class="flag-slot flag-css-'+(code==='be'?'belgium':'switzerland')+'" aria-hidden="true"></div>';
-    const d=flagData(code);
-    if(!d)return '<div class="flag-slot" data-missing-flag="'+code+'"></div>';
-    if(d.atlas)return flagAtlas(d,'flag-slot');
-    let style='';
-    if(d.width!==100&&d.width!==84)style='transform:scale('+Math.max(84/d.width,56/d.height)+');';
-    return '<div class="flag-slot" aria-hidden="true"><span class="flag-original" style="'+style+'">'+img(d.src,'','',d.width,d.height)+'</span></div>';
+  function flag(code,cls){
+    const src=window.FLAG_ASSETS?.[code];
+    return '<div class="'+cls+'" aria-hidden="true"'+(src?'':' data-missing-flag="'+code+'"')+'>'+(src?img(src,'',''):'')+'</div>';
   }
   function atlasClip(cls,width,height,left,top,extra){
     return '<div class="atlas-clip '+cls+'" '+(extra||'')+'>'+img(ASSET+'player-performance-atlas.png','','').replace('<img ','<img style="width:'+width+';height:'+height+';left:'+left+';top:'+top+';" ')+'</div>';
-  }
-  function matchFlag(code){
-    if(code==='es'||code==='ar'){
-      return atlasClip('match-flag','734.38%','2433.33%',code==='es'?'-106.25%':'-528.13%','-1342.86%','aria-hidden="true"');
-    }
-    const d=flagData(code);
-    if(!d)return '<div class="match-flag"></div>';
-    if(d.atlas)return flagAtlas(d,'match-flag');
-    const scale=Math.max(54.74/d.width,35.918/d.height);
-    return '<div class="match-flag" aria-hidden="true"><span class="flag-original" style="transform:scale('+scale+')">'+img(d.src,'','',d.width,d.height)+'</span></div>';
   }
   function rememberScroll(){
     const list=document.querySelector('.teams-list');if(list)state.teamsScroll=list.scrollTop;
@@ -110,7 +86,7 @@
     document.getElementById('team-grid').innerHTML=visible.length?visible.map(function(c){
       const interactive=c[0]==='ar';
       const tag=interactive?'button':'div';
-      return '<'+tag+' class="team-card'+(interactive?' selectable':'')+'"'+(interactive?' type="button" data-action="argentina" aria-label="Argentina, view squad"':'')+' data-country="'+c[0]+'"><div class="team-image-area">'+countryFlag(c[0])+'</div><span class="team-label'+(c[0]==='ba'?' long':'')+'">'+c[1]+'</span></'+tag+'>';
+      return '<'+tag+' class="team-card'+(interactive?' selectable':'')+'"'+(interactive?' type="button" data-action="argentina" aria-label="Argentina, view squad"':'')+' data-country="'+c[0]+'"><div class="team-image-area">'+flag(c[0],'flag-slot')+'</div><span class="team-label'+(c[0]==='ba'?' long':'')+'">'+c[1]+'</span></'+tag+'>';
     }).join(''):'<p class="empty-state">No teams found.<br>Try “Argentina” or “ar”.</p>';
   }
   function playerCard(p){
@@ -134,7 +110,7 @@
     return '<article class="match-slide" aria-label="Match '+(index+1)+' of 3: '+m.home+' '+m.score+' '+m.away+'" data-match="'+index+'"><div class="match-card">'+
       img(ASSET+'player-card-pattern.svg','card-texture','',111.4286,112.8)+
       '<div class="match-date"><time>'+m.date+'</time><span class="timezone">GMT-4</span></div>'+
-      '<div class="match-scoreline"><div class="match-team">'+matchFlag(m.homeCode)+'<span class="match-team-name">'+m.home+'</span></div><strong class="score">'+m.score+'</strong><div class="match-team">'+matchFlag(m.awayCode)+'<span class="match-team-name">'+m.away+'</span></div></div>'+
+      '<div class="match-scoreline"><div class="match-team">'+flag(m.homeCode,'match-flag')+'<span class="match-team-name">'+m.home+'</span></div><strong class="score">'+m.score+'</strong><div class="match-team">'+flag(m.awayCode,'match-flag')+'<span class="match-team-name">'+m.away+'</span></div></div>'+
       '<div class="match-outcome">'+m.outcome.join('<br>')+'</div>'+
       '<div class="performance-heading"><span>YOUR<br>PERFORMANCE</span></div>'+
       '<div class="performance-metrics">'+m.metrics.map(function(value,i){return '<div class="metric">'+atlasClip('','1236.84%','3005.88%',iconLeft[i],'-2235.29%','aria-hidden="true"')+'<strong>'+value+'</strong><small>'+metricLabels[i]+'</small></div>';}).join('')+'</div>'+
