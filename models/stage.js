@@ -5,6 +5,10 @@ const modes = [
 export function mountStage(screen, lifetime) {
   const stage = screen.querySelector('#model-stage');
   const panel = screen.querySelector('.model-information');
+  const feedback = screen.querySelector('.model-feedback');
+  const feedbackCopy = feedback.querySelector('.model-feedback-copy');
+  const progress = feedback.querySelector('.model-progress');
+  const progressText = feedback.querySelector('.model-progress-text');
   const buttons = [...screen.querySelectorAll('[role=tab]')];
   const appearanceControls = screen.querySelector('.model-appearance');
   const appearanceButtons = [...screen.querySelectorAll('.model-appearance [data-appearance]')];
@@ -13,18 +17,12 @@ export function mountStage(screen, lifetime) {
   let session, current, viewer, zoom = 1;
   let appearance = 'default';
   let environmentLight = lightButton?.getAttribute('aria-pressed') === 'true';
-  const setZoom = value => {
-    zoom = value;
-    const text = Math.round(value * 100) + '%';
-    if (fields.zoom.textContent !== text) fields.zoom.textContent = text;
-  };
-  function sizeStage() {
-    const overlap = stage.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
-    screen.style.setProperty('--info-overlap', Math.max(0, overlap + 6) + 'px');
+  function showFeedback(state, message) {
+    feedback.dataset.state = state;
+    feedbackCopy.textContent = message;
+    feedback.hidden = false;
   }
-  const size = new ResizeObserver(sizeStage);
-  size.observe(stage); size.observe(panel); sizeStage();
-  lifetime.addEventListener('abort', () => { session?.abort(); size.disconnect(); }, {once:true});
+  lifetime.addEventListener('abort', () => session?.abort(), {once:true});
 
   async function select(index) {
     if (current === index && !session?.signal.aborted) return;
@@ -47,36 +45,72 @@ export function mountStage(screen, lifetime) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', mode.name);
     stage.replaceChildren(canvas);
-    fields.view.textContent = mode.name;
-    fields.asset.textContent = '—';
-    fields.metric.textContent = isSplat ? 'Gaussians' : 'Triangles';
-    fields.count.textContent = '—';
-    fields.status.textContent = 'Loading model…';
+    for (const field of Object.values(fields)) field.textContent = '—';
+    showFeedback('loading', 'Loading model…');
+    progress.removeAttribute('value');
+    progressText.textContent = '';
     stage.setAttribute('aria-busy','true');
-    setZoom(1);
+    zoom = 1;
+    let frames = 0;
+    const reportFrame = value => {
+      if (signal.aborted) return;
+      zoom = value;
+      frames++;
+    };
+    const loading = {
+      onProgress(loaded, total) {
+        if (signal.aborted) return;
+        if (feedback.dataset.state !== 'downloading') showFeedback('downloading', 'Downloading model…');
+        let text;
+        if (total === null) {
+          progress.removeAttribute('value');
+          text = loaded ? `${(loaded / 1_000_000).toFixed(1)} MB received` : '';
+        } else {
+          const percent = loaded === total ? 100 : Math.floor(loaded / total * 100);
+          if (progress.position < 0 || progress.value !== percent) progress.value = percent;
+          text = percent + '%';
+        }
+        if (progressText.textContent !== text) progressText.textContent = text;
+      },
+      onPreparing() {
+        if (signal.aborted) return;
+        progressText.textContent = '';
+        showFeedback('preparing', 'Preparing model…');
+      }
+    };
     try {
-      const lib = isSplat ? await import('./splat.js') : await import('./mesh.js?v=4');
+      const lib = isSplat ? await import('./splat.js?v=8') : await import('./mesh.js?v=8');
       signal.throwIfAborted();
-      const reportZoom = value => { if (!signal.aborted) setZoom(value); };
       const result = isSplat
-        ? await lib.openSplat(canvas,signal,reportZoom)
-        : await lib.openMesh(canvas,mode.key,signal,reportZoom,{appearance, environmentLight});
+        ? await lib.openSplat(canvas,signal,reportFrame,loading)
+        : await lib.openMesh(canvas,mode.key,signal,reportFrame,{appearance, environmentLight, ...loading});
       signal.throwIfAborted();
       if (!isSplat && appearanceControls) {
         appearanceControls.disabled = false;
       }
       viewer = result;
       fields.asset.textContent = result.file;
-      fields.metric.textContent = result.metric;
-      fields.count.textContent = result.count.toLocaleString('en-US');
-      fields.status.textContent = 'Player scan · 627233654';
+      fields.vertices.textContent = result.vertices.toLocaleString('en-US');
+      fields.faces.textContent = result.faces.toLocaleString('en-US');
+      fields.fov.textContent = String(Math.round(result.fov));
+      feedback.hidden = true;
       stage.setAttribute('aria-busy','false');
+      frames = 0;
+      let sampledAt = performance.now();
+      const fpsTimer = setInterval(() => {
+        const now = performance.now();
+        const fps = (frames * 1000 / (now - sampledAt)).toFixed(1);
+        if (fields.fps.textContent !== fps) fields.fps.textContent = fps;
+        sampledAt = now;
+        frames = 0;
+      }, 500);
+      signal.addEventListener('abort', () => clearInterval(fpsTimer), {once:true});
     } catch (err) {
       if (signal.aborted) return;
       session.abort();
       stage.replaceChildren();
       stage.setAttribute('aria-busy','false');
-      fields.status.textContent = 'Could not load 3D. Tap the active tab to retry.';
+      showFeedback('error', 'Could not load 3D. Tap the active tab to retry.');
       console.error('Model load failed', err);
     }
   }
@@ -91,7 +125,10 @@ export function mountStage(screen, lifetime) {
     button.addEventListener('click', () => {
       const next = button.dataset.appearance;
       if (!viewer?.setAppearance) return;
-      if (next === 'default') setEnvironmentLight(false);
+      if (next === 'default') {
+        setEnvironmentLight(false);
+        viewer.reset();
+      }
       if (next === appearance) return;
       viewer.setAppearance(next);
       appearance = next;
@@ -102,13 +139,15 @@ export function mountStage(screen, lifetime) {
   }
   lightButton?.addEventListener('click', () => setEnvironmentLight(!environmentLight), events);
   buttons.forEach((btn, i) => {
-    btn.addEventListener('click', () => select(i), events);
+    btn.addEventListener('click', () => {
+      if (viewer && current === i) viewer.reset();
+      else select(i);
+    }, events);
     btn.addEventListener('keydown', e => {
       const next = {ArrowRight:(i + 1) % 3, ArrowLeft:(i + 2) % 3, Home:0, End:2}[e.key];
       if (next !== undefined) { e.preventDefault(); buttons[next].focus(); select(next); }
     }, events);
   });
-  panel.querySelector('.model-reset').addEventListener('click', () => viewer?.reset(), events);
   const toggleZoom = () => viewer?.zoom(zoom > 1.1 ? 1 : 1.45);
   stage.addEventListener('dblclick', e => { if (!e.sourceCapabilities?.firesTouchEvents) toggleZoom(); }, events);
   // Count only completed stationary single-finger taps, never a pinch or drag.
@@ -134,7 +173,8 @@ export function mountStage(screen, lifetime) {
     tap = null;
   }, events);
   stage.addEventListener('keydown', e => {
-    if (['+','=','-'].includes(e.key)) { e.preventDefault(); viewer?.zoom(zoom * (e.key === '-' ? 1/1.15 : 1.15)); }
+    if (e.key === 'Home') { e.preventDefault(); viewer?.reset(); }
+    else if (['+','=','-'].includes(e.key)) { e.preventDefault(); viewer?.zoom(zoom * (e.key === '-' ? 1/1.15 : 1.15)); }
   }, events);
   select(0);
 }

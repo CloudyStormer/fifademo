@@ -2,6 +2,21 @@ import {
   WebGLRenderer, PerspectiveCamera, Scene, HemisphereLight, DirectionalLight,
   LoadingManager, FBXLoader, OrbitControls, Box3, Vector3, Group, MeshPhongMaterial
 } from './three-fbx.js?v=3';
+import {downloadModelFiles} from './loading.js';
+
+let webpSupport;
+function supportsLosslessWebP() {
+  if (!webpSupport) {
+    webpSupport = new Promise(resolve => {
+      const image = new Image();
+      image.onload = () => resolve(true);
+      image.onerror = () => resolve(false);
+      // A 1×1 lossless WebP. Older browsers keep the original PNG files.
+      image.src = 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw==';
+    });
+  }
+  return webpSupport;
+}
 
 function createTriangleMaterial() {
   const material = new MeshPhongMaterial({color:0x172028, specular:0x0c0c0c, shininess:14});
@@ -26,12 +41,19 @@ function createTriangleMaterial() {
   return material;
 }
 
-export async function openMesh(canvas, mode, signal, onZoom, {appearance = 'default', environmentLight = false} = {}) {
+export async function openMesh(canvas, mode, signal, onRender, {appearance, environmentLight, onProgress, onPreparing}) {
   const file = mode + '.fbx';
-  const response = await fetch(new URL(file, import.meta.url), {signal});
-  if (!response.ok) throw Error('Could not load ' + file);
-  const buffer = await response.arrayBuffer();
+  const textures = mode === 'scan' ? ['Scanned_mesh'] : [
+    'Body_Colour','Body_Normal','Body_Spec','Boots_Colour','Boots_Normal','Boots_Spec',
+    'Hair_Colour','Hair_Normal','Hair_Spec','Head_Colour','Head_Normal','Head_Spec','sm_FootballKit_Colour'
+  ];
+  const textureNames = textures.map(suffix => '627233654_' + suffix + '.png');
+  const useWebP = mode === 'avatar' && await supportsLosslessWebP();
+  const textureFiles = textureNames.map(name => useWebP && name.endsWith('_Normal.png') ? name.replace('.png', '.webp') : name);
   signal.throwIfAborted();
+  const [buffer, ...textureBytes] = await downloadModelFiles([file, ...textureFiles], signal, onProgress);
+  signal.throwIfAborted();
+  onPreparing();
   const renderer = new WebGLRenderer({canvas, antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new Scene();
@@ -53,7 +75,7 @@ export async function openMesh(canvas, mode, signal, onZoom, {appearance = 'defa
   const draw = () => {
     if (signal.aborted) return;
     renderer.render(scene, camera);
-    onZoom(homeDistance / controls.getDistance());
+    onRender(homeDistance / controls.getDistance());
   };
   const setAppearance = value => {
     const material = appearances[value];
@@ -115,25 +137,15 @@ export async function openMesh(canvas, mode, signal, onZoom, {appearance = 'defa
     draw();
   };
 
-  // Resolve after every FBX material image is decoded. Preload through the active
-  // AbortSignal so switching representations also cancels outstanding downloads.
-  const textures = mode === 'scan' ? ['Scanned_mesh'] : [
-    'Body_Colour','Body_Normal','Body_Spec','Boots_Colour','Boots_Normal','Boots_Spec',
-    'Hair_Colour','Hair_Normal','Hair_Spec','Head_Colour','Head_Normal','Head_Spec','sm_FootballKit_Colour'
-  ];
   const images = new Map();
   signal.addEventListener('abort', () => textureURLs.forEach(url => URL.revokeObjectURL(url)), {once:true});
-  await Promise.all(textures.map(async suffix => {
-    const name = '627233654_' + suffix + '.png';
-    const image = await fetch(new URL(name, import.meta.url), {signal});
-    if (!image.ok) throw Error('Missing model texture ' + name);
-    const blob = await image.blob();
-    signal.throwIfAborted();
-    const url = URL.createObjectURL(blob);
+  textureNames.forEach((name, index) => {
+    const type = textureFiles[index].endsWith('.webp') ? 'image/webp' : 'image/png';
+    const url = URL.createObjectURL(new Blob([textureBytes[index]], {type}));
     textureURLs.push(url);
     images.set(name, url);
-  }));
-  signal.throwIfAborted();
+  });
+  // Resolve after every FBX material image is decoded.
   manager.setURLModifier(path => images.get(path.split(/[\\/]/).pop()) || path);
   await new Promise((resolve, reject) => {
     manager.onLoad = resolve;
@@ -155,11 +167,13 @@ export async function openMesh(canvas, mode, signal, onZoom, {appearance = 'defa
   // FBX exports a broad grey Phong highlight even for diffuse skin and cloth.
   // Use the scanned albedo for color and keep specular detail localized.
   const materials = new Set();
-  let triangles = 0;
+  let vertices = 0, faces = 0;
   model.traverse(node => {
     if (!node.isMesh) return;
     for (const material of [].concat(node.material || [])) materials.add(material);
-    triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3;
+    const positions = node.geometry.getAttribute('position').count;
+    vertices += positions;
+    faces += (node.geometry.index?.count ?? positions) / 3;
   });
   for (const material of materials) {
     if (!material.map) continue;
@@ -183,5 +197,5 @@ export async function openMesh(canvas, mode, signal, onZoom, {appearance = 'defa
   resize(); reset();
   observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  return {reset, zoom, setAppearance, setEnvironmentLight, file, metric:'Triangles', count:Math.round(triangles)};
+  return {reset, zoom, setAppearance, setEnvironmentLight, file, vertices, faces:Math.round(faces), fov:camera.fov};
 }

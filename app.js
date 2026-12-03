@@ -27,6 +27,7 @@
   const iconLeft=['-168.42%','-436.84%','-710.53%','-973.68%'];
   const state={route:'teams',query:'',teamsScroll:0,rosterScroll:0,match:0};
   let lastFocus=null;
+  let carouselTarget=null;
   function escapeHTML(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function img(file,cls,alt,w,h){
     return '<img src="'+file+'" class="'+(cls||'')+'" alt="'+(alt||'')+'" draggable="false"'+(w?' width="'+w+'"':'')+(h?' height="'+h+'"':'')+'>';
@@ -157,19 +158,33 @@
   function selectMatch(index){
     const track=document.getElementById('match-track');
     if(!track)return;
-    updateMatch(index);track.scrollTo({left:state.match*track.clientWidth,behavior:'smooth'});
+    updateMatch(index);
+    const left=state.match*track.clientWidth;
+    carouselTarget=Math.abs(track.scrollLeft-left)>1?state.match:null;
+    track.scrollTo({left,behavior:'smooth'});
   }
   function setupCarousel(){
     const track=document.getElementById('match-track');
+    carouselTarget=null;
     track.scrollTo({left:state.match*track.clientWidth,behavior:'instant'});
     let raf=0,drag=null,blockClick=false;
     track.addEventListener('scroll',function(){
       if(raf)return;
-      raf=requestAnimationFrame(function(){raf=0;updateMatch(Math.round(track.scrollLeft/track.clientWidth));});
+      raf=requestAnimationFrame(function(){
+        raf=0;
+        if(!track.isConnected||!track.clientWidth)return;
+        // An intermediate scroll position must not replace the chosen match.
+        if(carouselTarget!==null&&Math.abs(track.scrollLeft-carouselTarget*track.clientWidth)>1)return;
+        carouselTarget=null;
+        updateMatch(Math.round(track.scrollLeft/track.clientWidth));
+      });
     },{passive:true});
+    track.addEventListener('wheel',function(){carouselTarget=null;},{passive:true});
     track.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();selectMatch(state.match+(e.key==='ArrowRight'?1:-1));}});
     track.addEventListener('pointerdown',function(e){
-      if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button'))return;
+      if(e.button!==0||e.target.closest('button'))return;
+      carouselTarget=null;
+      if(e.pointerType!=='mouse')return;
       drag={x:e.clientX,start:track.scrollLeft,moved:false};track.setPointerCapture(e.pointerId);track.classList.add('dragging');
     });
     track.addEventListener('pointermove',function(e){
@@ -184,28 +199,38 @@
   }
   function modelControl(icon,label,control,pressed){
     return '<button class="circle-button model-appearance-button" type="button" '+control+' aria-label="'+label+'" title="'+label+'" aria-pressed="'+pressed+'" aria-controls="model-stage">'+
-      img(ASSET+icon,'','',22,22)+'</button>';
+      img(ASSET+icon,'','',18,18)+'</button>';
   }
   function renderModel(){
     const modes = ['Raw Mesh','Transferred Mesh','3D Gaussian Splatting'];
-    app.innerHTML='<section class="screen model-screen" aria-label="3D player model">'+nav(roundButton('player-back.svg','messi','Back to Messi profile','left'))+
+    app.innerHTML='<section class="screen model-screen" aria-label="3D player model">'+nav(roundButton('model-back.svg','messi','Back to Messi profile','left'))+
       '<div class="model-tabs" role="tablist" aria-label="Model render modes">'+modes.map((label,i) => '<button type="button" role="tab" class="model-tab'+(i===0?' active':'')+'" aria-selected="'+(i===0)+'" aria-controls="model-stage">'+label+'</button>').join('')+'</div>'+
-      '<div class="model-stage" id="model-stage" role="tabpanel" tabindex="0" aria-label="Interactive player model"></div>'+
+      '<div class="model-stage" id="model-stage" role="tabpanel" tabindex="0" aria-busy="true" aria-label="Interactive player model"></div>'+
+      '<div class="model-feedback" data-state="loading">'+
+      '<span class="model-feedback-copy" role="status">Loading model…</span>'+
+      '<progress class="model-progress" max="100" aria-label="Model resource download"></progress>'+
+      '<span class="model-progress-text" aria-hidden="true"></span></div>'+
       '<fieldset class="model-appearance" lang="zh-CN" aria-label="模型显示控制" disabled>'+
-      modelControl('player-view-in-ar.svg','默认','data-appearance="default"',true)+
-      modelControl('model-white.png','白模','data-appearance="white"',false)+
-      modelControl('model-wireframe.png','网格','data-appearance="wireframe"',false)+
-      modelControl('model-environment.png','环境光','data-environment-light',false)+'</fieldset>'+
-      '<div class="model-information"><button type="button" class="model-reset">Reset</button><dl>'+
-      '<dt>View</dt><dd data-field="view">Raw Mesh</dd><dt>Asset</dt><dd data-field="asset">—</dd>'+
-      '<dt data-field="metric">Triangles</dt><dd data-field="count">—</dd><dt>Zoom</dt><dd data-field="zoom">100%</dd></dl>'+
-      '<div class="asset-state" data-field="status" role="status">Loading model…</div></div></section>';
+      modelControl('model-reset.svg','恢复默认','data-appearance="default"',true)+
+      modelControl('model-view-in-ar.svg?v=7','白模','data-appearance="white"',false)+
+      modelControl('model-wireframe.svg','网格','data-appearance="wireframe"',false)+
+      modelControl('model-environment.svg','环境光','data-environment-light',false)+'</fieldset>'+
+      '<div class="model-information"><dl aria-label="Model information">'+
+      '<div class="model-information-heading"><dt>Player&nbsp; Scan</dt><dd>627233654</dd></div>'+
+      '<div><dt>Mesh</dt><dd data-field="asset">—</dd></div>'+
+      '<div><dt>Vertices</dt><dd data-field="vertices">—</dd></div>'+
+      '<div><dt>Faces</dt><dd data-field="faces">—</dd></div>'+
+      '<div><dt>FOV</dt><dd data-field="fov">—</dd></div>'+
+      '<div><dt>FPS</dt><dd data-field="fps">—</dd></div></dl></div></section>';
     modelSession = new AbortController();
     const {signal} = modelSession;
-    import('./models/stage.js?v=5').then(({mountStage}) => {
+    import('./models/stage.js?v=8').then(({mountStage}) => {
       if (!signal.aborted) mountStage(app.querySelector('.model-screen'),signal);
     }).catch(() => {
-      if (!signal.aborted) app.querySelector('.asset-state').textContent='Could not open the 3D viewer. Reload to retry.';
+      if (signal.aborted) return;
+      app.querySelector('#model-stage').setAttribute('aria-busy','false');
+      app.querySelector('.model-feedback').dataset.state='error';
+      app.querySelector('.model-feedback-copy').textContent='Could not open the 3D viewer. Reload to retry.';
     });
   }
   function showSheet(title,body){
