@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#231b1a">
+  <meta name="description" content="Explore the FIFA Player App mobile prototype: teams, Argentina's squad, Lionel Messi's recent matches and the model preview.">
+  <title>FIFA Player App</title>
+  <link rel="preload" href="assets/open-sans-regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/open-sans-semibold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+  <div class="preview-toolbar">
+    <div><strong>FIFA Player App</strong><span>Mobile preview</span></div>
+    <button id="restart-preview" type="button">Restart</button>
+  </div>
+  <main class="phone" id="phone" aria-label="FIFA Player App">
+    <div id="app" class="app"></div>
+    <div id="overlay-root"></div>
+    <div id="announcement" class="sr-only" aria-live="polite"></div>
+  </main>
+  <div class="preview-caption" id="preview-caption">Teams · scroll down to Argentina</div>
+  <script src="flags.js"></script>
+  <script src="roster.js"></script>
+  <script src="app.js?v=5"></script>
+</body>
+</html>
