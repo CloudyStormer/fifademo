@@ -2,7 +2,7 @@ import {
   WebGLRenderer, PerspectiveCamera, Scene, HemisphereLight, DirectionalLight,
   LoadingManager, FBXLoader, OrbitControls, Box3, Vector3, Group, MeshPhongMaterial
 } from './three-fbx.js?v=3';
-import {downloadModelFiles} from './loading.js';
+import {downloadModelFiles} from './loading.js?v=9';
 
 let webpSupport;
 function supportsLosslessWebP() {
@@ -41,7 +41,7 @@ function createTriangleMaterial() {
   return material;
 }
 
-export async function openMesh(canvas, mode, signal, onRender, {appearance, environmentLight, onProgress, onPreparing}) {
+export async function openMesh(canvas, mode, signal, onRender, {appearance, environmentLight, onProgress}) {
   const file = mode + '.fbx';
   const textures = mode === 'scan' ? ['Scanned_mesh'] : [
     'Body_Colour','Body_Normal','Body_Spec','Boots_Colour','Boots_Normal','Boots_Spec',
@@ -53,7 +53,6 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, envi
   signal.throwIfAborted();
   const [buffer, ...textureBytes] = await downloadModelFiles([file, ...textureFiles], signal, onProgress);
   signal.throwIfAborted();
-  onPreparing();
   const renderer = new WebGLRenderer({canvas, antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new Scene();

@@ -198,7 +198,8 @@
     track.addEventListener('click',function(e){if(blockClick){e.preventDefault();e.stopPropagation();}},true);
   }
   function modelControl(icon,label,control,pressed){
-    return '<button class="circle-button model-appearance-button" type="button" '+control+' aria-label="'+label+'" title="'+label+'" aria-pressed="'+pressed+'" aria-controls="model-stage">'+
+    const pressedAttribute=pressed===undefined?'':' aria-pressed="'+pressed+'"';
+    return '<button class="circle-button model-appearance-button" type="button" '+control+' aria-label="'+label+'" title="'+label+'"'+pressedAttribute+' aria-controls="model-stage">'+
       img(ASSET+icon,'','',18,18)+'</button>';
   }
   function renderModel(){
@@ -208,15 +209,15 @@
       '<div class="model-stage" id="model-stage" role="tabpanel" tabindex="0" aria-busy="true" aria-label="Interactive player model"></div>'+
       '<div class="model-feedback" data-state="loading">'+
       '<span class="model-feedback-copy" role="status">Loading model…</span>'+
-      '<progress class="model-progress" max="100" aria-label="Model resource download"></progress>'+
-      '<span class="model-progress-text" aria-hidden="true"></span></div>'+
-      '<fieldset class="model-appearance" lang="zh-CN" aria-label="模型显示控制" disabled>'+
-      modelControl('model-reset.svg','恢复默认','data-appearance="default"',true)+
-      modelControl('model-view-in-ar.svg?v=7','白模','data-appearance="white"',false)+
-      modelControl('model-wireframe.svg','网格','data-appearance="wireframe"',false)+
-      modelControl('model-environment.svg','环境光','data-environment-light',false)+'</fieldset>'+
+      '<progress class="model-progress" max="100" value="0" aria-label="Model loading progress"></progress>'+
+      '<span class="model-progress-text" aria-hidden="true">0%</span></div>'+
+      '<fieldset class="model-appearance" aria-label="Model display controls" disabled>'+
+      modelControl('model-reset.svg?v=9','Reset model','data-reset-model')+
+      modelControl('model-white.svg','White model','data-appearance="white"',false)+
+      modelControl('model-wireframe.svg?v=9','Wireframe','data-appearance="wireframe"',false)+
+      modelControl('model-environment.svg','Environment light','data-environment-light',false)+'</fieldset>'+
       '<div class="model-information"><dl aria-label="Model information">'+
-      '<div class="model-information-heading"><dt>Player&nbsp; Scan</dt><dd>627233654</dd></div>'+
+      '<div><dt>Player ID</dt><dd>627233654</dd></div>'+
       '<div><dt>Mesh</dt><dd data-field="asset">—</dd></div>'+
       '<div><dt>Vertices</dt><dd data-field="vertices">—</dd></div>'+
       '<div><dt>Faces</dt><dd data-field="faces">—</dd></div>'+
@@ -224,7 +225,7 @@
       '<div><dt>FPS</dt><dd data-field="fps">—</dd></div></dl></div></section>';
     modelSession = new AbortController();
     const {signal} = modelSession;
-    import('./models/stage.js?v=8').then(({mountStage}) => {
+    import('./models/stage.js?v=9').then(({mountStage}) => {
       if (!signal.aborted) mountStage(app.querySelector('.model-screen'),signal);
     }).catch(() => {
       if (signal.aborted) return;

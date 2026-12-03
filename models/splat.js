@@ -1,4 +1,4 @@
-import {downloadModelFiles} from './loading.js';
+import {downloadModelFiles} from './loading.js?v=9';
 
 let library;
 function loadEngine() {
@@ -11,12 +11,11 @@ function loadEngine() {
   });
   return library;
 }
-export async function openSplat(canvas, signal, onRender, {onProgress, onPreparing}) {
+export async function openSplat(canvas, signal, onRender, onProgress) {
   const useGzip = typeof DecompressionStream === 'function';
   const coefficientFile = useGzip ? 'player.sh.gz' : 'player.sh';
   const files = downloadModelFiles(['player.splat', coefficientFile], signal, onProgress).then(async ([splats, coefficients]) => {
     signal.throwIfAborted();
-    onPreparing();
     if (useGzip) {
       const stream = new Blob([coefficients]).stream().pipeThrough(new DecompressionStream('gzip'), {signal});
       coefficients = await new Response(stream).arrayBuffer();
@@ -72,12 +71,14 @@ export async function openSplat(canvas, signal, onRender, {onProgress, onPrepari
   resize(); reset();
   observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  engine.runRenderLoop(() => { scene.render(); onRender(homeDistance / camera.radius); });
+  const draw = () => { scene.render(); onRender(homeDistance / camera.radius); };
+  engine.runRenderLoop(draw);
   await new Promise((resolve, reject) => {
     const abort = () => reject(signal.reason);
     signal.addEventListener('abort', abort, {once:true});
     scene.executeWhenReady(() => { signal.removeEventListener('abort', abort); resolve(); });
   });
   signal.throwIfAborted();
+  draw();
   return {reset, zoom, file:'player.splat', vertices:count, faces:0, fov:camera.fov * 180 / Math.PI};
 }

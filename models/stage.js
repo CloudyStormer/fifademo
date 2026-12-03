@@ -2,6 +2,22 @@ const modes = [
   {key:'scan', name:'Raw Mesh'}, {key:'avatar', name:'Transferred Mesh'}, {key:'ply', name:'3D Gaussian Splatting'}
 ];
 
+function paintCompletion(signal) {
+  if (document.hidden) return Promise.resolve();
+  // Paint the completed progress bar once before revealing the canvas.
+  return new Promise(resolve => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
+    function finish() {
+      cancelAnimationFrame(frame);
+      signal.removeEventListener('abort', finish);
+      document.removeEventListener('visibilitychange', finish);
+      resolve();
+    }
+    signal.addEventListener('abort', finish, {once:true});
+    document.addEventListener('visibilitychange', finish, {once:true});
+  });
+}
+
 export function mountStage(screen, lifetime) {
   const stage = screen.querySelector('#model-stage');
   const panel = screen.querySelector('.model-information');
@@ -12,6 +28,7 @@ export function mountStage(screen, lifetime) {
   const buttons = [...screen.querySelectorAll('[role=tab]')];
   const appearanceControls = screen.querySelector('.model-appearance');
   const appearanceButtons = [...screen.querySelectorAll('.model-appearance [data-appearance]')];
+  const resetButton = appearanceControls?.querySelector('[data-reset-model]');
   const lightButton = appearanceControls?.querySelector('[data-environment-light]');
   const fields = Object.fromEntries([...panel.querySelectorAll('[data-field]')].map(el => [el.dataset.field, el]));
   let session, current, viewer, zoom = 1;
@@ -21,6 +38,11 @@ export function mountStage(screen, lifetime) {
     feedback.dataset.state = state;
     feedbackCopy.textContent = message;
     feedback.hidden = false;
+  }
+  function setProgress(percent) {
+    if (progress.value !== percent) progress.value = percent;
+    const label = percent + '%';
+    if (progressText.textContent !== label) progressText.textContent = label;
   }
   lifetime.addEventListener('abort', () => session?.abort(), {once:true});
 
@@ -47,8 +69,7 @@ export function mountStage(screen, lifetime) {
     stage.replaceChildren(canvas);
     for (const field of Object.values(fields)) field.textContent = '—';
     showFeedback('loading', 'Loading model…');
-    progress.removeAttribute('value');
-    progressText.textContent = '';
+    setProgress(0);
     stage.setAttribute('aria-busy','true');
     zoom = 1;
     let frames = 0;
@@ -57,33 +78,18 @@ export function mountStage(screen, lifetime) {
       zoom = value;
       frames++;
     };
-    const loading = {
-      onProgress(loaded, total) {
-        if (signal.aborted) return;
-        if (feedback.dataset.state !== 'downloading') showFeedback('downloading', 'Downloading model…');
-        let text;
-        if (total === null) {
-          progress.removeAttribute('value');
-          text = loaded ? `${(loaded / 1_000_000).toFixed(1)} MB received` : '';
-        } else {
-          const percent = loaded === total ? 100 : Math.floor(loaded / total * 100);
-          if (progress.position < 0 || progress.value !== percent) progress.value = percent;
-          text = percent + '%';
-        }
-        if (progressText.textContent !== text) progressText.textContent = text;
-      },
-      onPreparing() {
-        if (signal.aborted) return;
-        progressText.textContent = '';
-        showFeedback('preparing', 'Preparing model…');
-      }
+    const onProgress = (loaded, total) => {
+      if (!signal.aborted) setProgress(Math.min(99, Math.floor(loaded / total * 100)));
     };
     try {
-      const lib = isSplat ? await import('./splat.js?v=8') : await import('./mesh.js?v=8');
+      const lib = isSplat ? await import('./splat.js?v=9') : await import('./mesh.js?v=9');
       signal.throwIfAborted();
       const result = isSplat
-        ? await lib.openSplat(canvas,signal,reportFrame,loading)
-        : await lib.openMesh(canvas,mode.key,signal,reportFrame,{appearance, environmentLight, ...loading});
+        ? await lib.openSplat(canvas,signal,reportFrame,onProgress)
+        : await lib.openMesh(canvas,mode.key,signal,reportFrame,{appearance, environmentLight, onProgress});
+      signal.throwIfAborted();
+      setProgress(100);
+      await paintCompletion(signal);
       signal.throwIfAborted();
       if (!isSplat && appearanceControls) {
         appearanceControls.disabled = false;
@@ -121,21 +127,22 @@ export function mountStage(screen, lifetime) {
     environmentLight = enabled;
     lightButton?.setAttribute('aria-pressed', String(enabled));
   }
+  function setAppearance(next) {
+    if (!viewer?.setAppearance || next === appearance) return;
+    viewer.setAppearance(next);
+    appearance = next;
+    for (const button of appearanceButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.appearance === next));
+    }
+  }
+  resetButton?.addEventListener('click', () => {
+    if (!viewer) return;
+    setEnvironmentLight(false);
+    setAppearance('default');
+    viewer.reset();
+  }, events);
   for (const button of appearanceButtons) {
-    button.addEventListener('click', () => {
-      const next = button.dataset.appearance;
-      if (!viewer?.setAppearance) return;
-      if (next === 'default') {
-        setEnvironmentLight(false);
-        viewer.reset();
-      }
-      if (next === appearance) return;
-      viewer.setAppearance(next);
-      appearance = next;
-      for (const control of appearanceButtons) {
-        control.setAttribute('aria-pressed', String(control === button));
-      }
-    }, events);
+    button.addEventListener('click', () => setAppearance(button.dataset.appearance), events);
   }
   lightButton?.addEventListener('click', () => setEnvironmentLight(!environmentLight), events);
   buttons.forEach((btn, i) => {
