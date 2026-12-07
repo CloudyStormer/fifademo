@@ -1,4 +1,4 @@
-import {downloadModelFiles} from './loading.js?v=9';
+import {downloadModelFiles, throwIfAborted} from './loading.js?v=37-mobile-fixes';
 import {inspectionCamera,gridSegments,worldFloorCanvas,contactShadowCanvas,createWorldOverlay} from './world.js?v=33-depth';
 import {annotationVertexShader,annotationFragmentShader} from './annotations.js?v=33-depth';
 let library;
@@ -64,7 +64,7 @@ function attachDepthAnnotations(B, scene, batch, depthIsReady) {
 
 export async function openSplat(canvas,signal,onRender,onProgress) {
   const [B,[splats]]=await Promise.all([loadEngine(),downloadModelFiles(['player.splat'],signal,onProgress)]);
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const engine=new B.Engine(canvas,true,{alpha:true,stencil:true});
   const scene=new B.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new B.Color4(0,0,0,0);
   const camera=new B.ArcRotateCamera('orbit',Math.PI/2,Math.PI/2.2,3,new B.Vector3(0,.88,0),scene);
@@ -87,12 +87,12 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
   },{once:true});
   const count=splats.byteLength/32;
   // The captured base colors keep strong directional tints out of the inspection view.
-  mesh.updateData(splats);signal.throwIfAborted();
+  mesh.updateData(splats);throwIfAborted(signal);
   // Wait for the Gaussian worker as well as shader compilation before measuring or revealing it.
   await new Promise((resolve,reject)=>{
     const abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});
     scene.executeWhenReady(()=>{signal.removeEventListener('abort',abort);resolve();});
-  });signal.throwIfAborted();
+  });throwIfAborted(signal);
   mesh.computeWorldMatrix(true);
   const bounds=mesh.getBoundingInfo().boundingBox;
   const low=bounds.minimumWorld.clone(),high=bounds.maximumWorld.clone();

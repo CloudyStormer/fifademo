@@ -5,7 +5,7 @@ import {
 } from './three-fbx.js?v=33-depth';
 import {inspectionCamera, gridSegments, worldFloorCanvas, contactShadowCanvas, createWorldOverlay} from './world.js?v=33-depth';
 import {annotationVertexShader, annotationFragmentShader} from './annotations.js?v=33-depth';
-import {downloadModelFiles} from './loading.js?v=9';
+import {downloadModelFiles, throwIfAborted} from './loading.js?v=37-mobile-fixes';
 
 let webpSupport;
 function supportsLosslessWebP() {
@@ -99,9 +99,9 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
   const textureNames = textures.map(suffix => '627233654_' + suffix + '.png');
   const useWebP = mode === 'avatar' && await supportsLosslessWebP();
   const textureFiles = textureNames.map(name => useWebP && name.endsWith('_Normal.png') ? name.replace('.png', '.webp') : name);
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const [buffer, ...textureBytes] = await downloadModelFiles([file, ...textureFiles], signal, onProgress);
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const renderer = new WebGLRenderer({canvas, antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, poster ? 2 : 1.5));
   renderer.shadowMap.enabled = !poster;
@@ -263,7 +263,7 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
     model = new FBXLoader(manager).parse(buffer, '');
     manager.itemEnd('fbx');
   });
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const bounds = new Box3().setFromObject(model, true);
   const extent = bounds.getSize(new Vector3());
   const center = bounds.getCenter(new Vector3());

@@ -25,6 +25,10 @@ const modelFileBytes = {
   'scan.fbx': 17840076,
 };
 
+export function throwIfAborted(signal) {
+  if (signal.aborted) throw signal.reason || new DOMException('The operation was aborted.', 'AbortError');
+}
+
 function uncompressedLength(response) {
   const encoding = response.headers.get('content-encoding');
   const length = Number(response.headers.get('content-length'));
@@ -55,7 +59,7 @@ export async function downloadModelFiles(names, signal, onProgress) {
   return Promise.all(names.map(async name => {
     const response = await fetch(new URL(name, import.meta.url), {signal});
     if (!response.ok) throw Error('Could not load ' + name);
-    signal.throwIfAborted();
+    throwIfAborted(signal);
     // Fetch exposes decoded bytes. Keep the bundled size for encoded responses.
     const length = uncompressedLength(response);
     if (length !== null) total += length - modelFileBytes[name];

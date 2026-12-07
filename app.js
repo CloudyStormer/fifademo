@@ -78,11 +78,8 @@
     caption.textContent=labels[state.route];
     announce.textContent={welcome:'Welcome to the FIFA Player App','sign-in':'Sign in',teams:'Teams',argentina:'Argentina squad',messi:'Lionel Messi, recent matches',model:'Interactive 3D model',poster:'Lionel Messi player poster'}[state.route];
   }
-  function loginStatus(prefix){
-    return '<div class="login-status" aria-hidden="true">'+img(ASSET+prefix+'status-time.svg','login-status-time','')+img(ASSET+prefix+'status-right.svg','login-status-right','')+'</div>';
-  }
   function renderWelcome(){
-    app.innerHTML='<section class="screen welcome-screen" aria-label="FIFA Player App welcome">'+loginStatus('login-')+
+    app.innerHTML='<section class="screen welcome-screen" aria-label="FIFA Player App welcome">' +
       '<div class="welcome-motion" aria-label="Blue particle footballer performing a bicycle kick and dissolving"><img id="welcome-poster" src="assets/welcome-actor-first-frame.jpg" alt="" width="1206" height="1411"><video id="welcome-video" muted loop playsinline preload="none" aria-hidden="true"></video></div>'+
       '<div class="welcome-brand">'+img(ASSET+'login-fifa-white.svg','','FIFA',68,22)+'</div>'+
       '<div class="welcome-content"><div class="welcome-copy"><h1>WELCOME</h1><p>The FIFA Player App provides you with all your official FIFA Football data in one single place.</p></div><button type="button" class="welcome-login" data-action="sign-in">LOGIN</button></div></section>';
@@ -92,7 +89,7 @@
     }).catch(()=>{});
   }
   function renderSignIn(){
-    app.innerHTML='<section class="screen signin-screen" aria-label="Sign in">'+loginStatus('login-input-')+
+    app.innerHTML='<section class="screen signin-screen" aria-label="Sign in">' +
       '<div class="signin-panel"><button type="button" class="signin-return" data-action="welcome">Back to welcome</button><div class="signin-main"><form class="signin-form" novalidate><div class="signin-logo">'+img(ASSET+'login-fifa-blue.svg','','FIFA',134,44)+'</div><h1>Sign in</h1>'+
       '<label class="sr-only" for="signin-email">Email</label><input id="signin-email" name="email" type="email" placeholder="Email" autocomplete="email" required aria-describedby="signin-message">'+
       '<button type="button" class="signin-recovery" data-signin-help="recovery">Can’t access your account?</button><p class="signin-message" id="signin-message" role="status" hidden></p><div class="signin-next-row"><button type="submit" class="signin-next">Next</button></div>'+
@@ -240,7 +237,7 @@
     viewerSession = new AbortController();
     const {signal} = viewerSession;
     const screen = app.firstElementChild;
-    import('./poster.js?v=34-depth-framing').then(({mountPlayerPoster}) => {
+    import('./poster.js?v=37-mobile-fixes').then(({mountPlayerPoster}) => {
       if (!signal.aborted) mountPlayerPoster(screen, signal);
     }).catch(() => {
       if (!signal.aborted) screen.querySelector('.poster-content').textContent = 'Could not open the player poster. Reload to retry.';

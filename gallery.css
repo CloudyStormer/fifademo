@@ -109,6 +109,7 @@
 
 .gallery-select select {
   display: block;
+  -webkit-appearance: none;
   appearance: none;
   min-height: 39px;
   padding: 0 33px 0 11px;
@@ -116,7 +117,7 @@
   border-radius: 4px;
   background: #2a2221;
   color: var(--gallery-text);
-  font: 600 12px/1 "Open Sans", Arial, sans-serif;
+  font: 600 16px/1.25 "Open Sans", Arial, sans-serif;
   cursor: pointer;
 }
 
@@ -189,6 +190,7 @@
   font: 800 clamp(40px, 13.3vw, 82px)/1 "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -.09em;
   color: transparent;
+  -webkit-text-stroke: 1px #d6b47270;
   -webkit-text-stroke: 1px color-mix(in srgb, var(--card-accent) 40%, transparent);
   pointer-events: none;
 }
@@ -257,6 +259,7 @@
   align-items: center;
   height: 22px;
   padding-inline: 6px;
+  border: 1px solid var(--card-line);
   border: 1px solid color-mix(in srgb, var(--card-accent) 46%, transparent);
   color: var(--card-accent);
   background: #191313e3;
@@ -276,6 +279,7 @@
   padding: 9px 9px 10px;
   border-top: 1px solid var(--card-line);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+  background: #201a1b;
   background: linear-gradient(115deg, #181315 31%, color-mix(in srgb, #181315 75%, var(--card-glow)));
 }
 
@@ -303,10 +307,14 @@
 .gallery-footer summary { display: list-item; padding: 12px 0; font-size: 11px; cursor: pointer; }
 .gallery-footer ul { display: grid; gap: 6px; margin: 0; padding: 0 0 0 16px; font-size: 11px; }
 .gallery-footer a { color: var(--gallery-gold); text-decoration: underline; }
+@media (max-width: 620px), (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .gallery-footer { display: none; }
+}
 
 .gallery-page[data-gallery-view="model"] {
   display: grid;
   place-items: center;
+  min-height: 100vh;
   min-height: 100dvh;
   padding: 15px;
   overflow: hidden;
@@ -314,6 +322,7 @@
 
 .gallery-model.phone {
   width: min(100vw, 440px);
+  height: min(874px, calc(100vh - 30px));
   height: min(874px, calc(100dvh - 30px));
   min-height: 0;
   color: #f3f9ff;
@@ -346,5 +355,5 @@
 @media (min-width: 895px) { .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 520px) {
   .gallery-page[data-gallery-view="model"] { padding: 0; }
-  .gallery-model.phone { width: 100%; height: 100dvh; border-radius: 0; }
+  .gallery-model.phone { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; }
 }

@@ -1,5 +1,7 @@
 import { mountPosterArtwork, radarPoint } from './poster-art.js?v=34-depth-framing';
 
+import {throwIfAborted} from './models/loading.js?v=37-mobile-fixes';
+
 const sources = {
   player: 'https://www.mlssoccer.com/players/lionel-messi/',
   barcelona: 'https://www.fcbarcelona.com/en/ficha/2214377/leo-messi',
@@ -164,8 +166,8 @@ function posterMarkup() {
 
   <dialog class="poster-panel poster-capture-panel" data-poster-panel="capture" aria-labelledby="poster-capture-title">
     <header class="poster-panel-head">
-      <div><h2 id="poster-capture-title">Poster captured</h2></div>
-      <button type="button" class="poster-panel-close" data-close-capture aria-label="Close preview" autofocus>×</button>
+      <h2 id="poster-capture-title" tabindex="-1" autofocus>Poster captured</h2>
+      <button type="button" class="poster-panel-close" data-close-capture aria-label="Close preview">×</button>
     </header>
     <button type="button" class="poster-shot-preview" data-zoom-capture aria-label="View poster full screen">
       <img alt="Captured Lionel Messi poster">
@@ -286,8 +288,8 @@ export function mountPlayerPoster(screen, signal) {
     retry.hidden = true;
     capture.disabled = true;
     try {
-      const { openMesh } = await import('./models/mesh.js?v=34-depth-framing');
-      session.signal.throwIfAborted();
+      const { openMesh } = await import('./models/mesh.js?v=37-mobile-fixes');
+      throwIfAborted(session.signal);
       const viewer = await openMesh(canvas, 'avatar', session.signal, () => artwork.paintActor(canvas), {
         presentation: 'poster',
         appearance: 'default',
@@ -296,7 +298,7 @@ export function mountPlayerPoster(screen, signal) {
           if (!session.signal.aborted) progress.value = Math.min(99, loaded / total * 100);
         }
       });
-      session.signal.throwIfAborted();
+      throwIfAborted(session.signal);
       canvas.tabIndex = 0;
       canvas.addEventListener('keydown', event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

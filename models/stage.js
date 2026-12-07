@@ -1,3 +1,5 @@
+import {throwIfAborted} from './loading.js?v=37-mobile-fixes';
+
 const crownStart = 900;
 const expansionStart = 1120;
 const descentStart = 1450;
@@ -163,13 +165,13 @@ export function mountStage(screen, lifetime) {
     feedback.dataset.state='loading';feedbackCopy.textContent='Loading model…';feedback.hidden=false;
     setProgress(0);stage.setAttribute('aria-busy','true');zoom=1;
     try {
-      const lib=await import(isSplat?'./splat.js?v=36-neutral-color':'./mesh.js?v=34-depth-framing');
-      signal.throwIfAborted();
+      const lib=await import(isSplat?'./splat.js?v=37-mobile-fixes':'./mesh.js?v=37-mobile-fixes');
+      throwIfAborted(signal);
       const onProgress=(loaded,total)=>{if(!signal.aborted)setProgress(Math.min(99,Math.floor(loaded/total*100)));};
       const onRender=value=>{if(!signal.aborted)zoom=value;};
       const result=isSplat?await lib.openSplat(canvas,signal,onRender,onProgress):
         await lib.openMesh(canvas,modelKey,signal,onRender,{appearance,onProgress});
-      signal.throwIfAborted();setProgress(100);await paintCompletion(signal);signal.throwIfAborted();
+      throwIfAborted(signal);setProgress(100);await paintCompletion(signal);throwIfAborted(signal);
       viewer=result;controls.disabled=false;
       // Stable, non-sensitive DOM diagnostics also make local model-unit checks inspectable.
       stage.dataset.dimensions=JSON.stringify(result.dimensions);
