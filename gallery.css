@@ -191,7 +191,6 @@
   letter-spacing: -.09em;
   color: transparent;
   -webkit-text-stroke: 1px #d6b47270;
-  -webkit-text-stroke: 1px color-mix(in srgb, var(--card-accent) 40%, transparent);
   pointer-events: none;
 }
 
@@ -260,7 +259,6 @@
   height: 22px;
   padding-inline: 6px;
   border: 1px solid var(--card-line);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 46%, transparent);
   color: var(--card-accent);
   background: #191313e3;
   font: 600 9px/1 "Open Sans", Arial, sans-serif;
@@ -280,7 +278,14 @@
   border-top: 1px solid var(--card-line);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
   background: #201a1b;
-  background: linear-gradient(115deg, #181315 31%, color-mix(in srgb, #181315 75%, var(--card-glow)));
+}
+
+@supports (color: color-mix(in srgb, white, black)) {
+  .gallery-card-art::before { -webkit-text-stroke-color: color-mix(in srgb, var(--card-accent) 40%, transparent); }
+  .gallery-position, .gallery-flag { border-color: color-mix(in srgb, var(--card-accent) 46%, transparent); }
+  .gallery-card-info {
+    background-image: linear-gradient(115deg, #181315 31%, color-mix(in srgb, #181315 75%, var(--card-glow)));
+  }
 }
 
 .gallery-card-info > div { min-width: 0; }
