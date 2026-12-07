@@ -22,39 +22,53 @@ export function radarPoint(index, score, plot, count) {
 }
 
 function layoutPoster(art, nav) {
-  const width = art.clientWidth;
-  const height = art.clientHeight;
-  const navBottom = nav.getBoundingClientRect().bottom - art.getBoundingClientRect().top;
+  // Fit the complete composition into a short viewport without crowding the side statistics.
+  const height = Math.max(art.clientHeight, 440);
+  const scale = art.clientHeight / height;
+  const width = art.clientWidth / scale;
+  const navBottom = (nav.getBoundingClientRect().bottom - art.getBoundingClientRect().top) / scale;
   const edge = Math.max(14, Math.round(width * .047));
-  const bottom = height - parseFloat(getComputedStyle(art).paddingBottom);
-  const taglineY = navBottom + 16;
+  const bottom = height - parseFloat(getComputedStyle(art).paddingBottom) / scale;
+  const compact = height < 480;
+  const taglineY = navBottom + (compact ? 4 : 16);
   const nameSize = clamp(width * .108, 29, 47);
   const nameY = taglineY + nameSize + 3;
   const metaY = nameY + 17;
-  const radarWidth = clamp(width * .45, 154, 191);
+  const radarWidth = compact ? clamp(width * .43, 126, 138) : clamp(width * .45, 154, 191);
   const radarHeight = radarWidth * compactRadar.height / compactRadar.width + 14;
   const footerTop = bottom - radarHeight - 6;
   const modelTop = Math.max(metaY + 11, height * .19);
   const modelBottom = Math.min(height * .744, footerTop - 6);
   const model = { x: width * .10, y: modelTop, width: width * .80, height: Math.max(1, modelBottom - modelTop) };
-  const notesStep = clamp(height * .046, 34, 39);
+  const notesStep = clamp(height * .046, compact ? 28 : 34, 39);
+  const notesLead = compact ? 14 : 19;
+  const notesLine = compact ? 9 : 11;
+  const scoreLabelGap = compact ? 12 : 14;
+  const scoreDetailGap = compact ? 23 : 27;
+  const lastNoteOffset = notesLead + 2 * notesStep + 2 * notesLine - 3;
+  const notesY = Math.min(modelTop + model.height * .62, footerTop - lastNoteOffset - (compact ? 7 : 14));
+  const numberY = Math.min(modelTop + model.height * .19, notesY - scoreDetailGap - 11);
 
   return {
-    width, height, edge, taglineY, nameSize, nameY, metaY, model, footerTop, notesStep,
-    numberY: modelTop + model.height * .19,
-    notesY: Math.min(modelTop + model.height * .62, footerTop - 3 * notesStep - 18),
+    width, height, scale, edge, taglineY, nameSize, nameY, metaY, model, footerTop,
+    notesY, notesStep, notesLead, notesLine, numberY, scoreLabelGap, scoreDetailGap,
     radar: { x: width - edge - radarWidth, y: footerTop + 6, width: radarWidth, height: radarHeight },
     honours: { x: edge, y: footerTop + 18, width: width - 2 * edge - radarWidth - 9, height: 101 }
   };
 }
 
-function putBox(node, { x, y, width, height }) {
+function scaleBox({ x, y, width, height }, scale) {
+  return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
+}
+
+function putBox(node, box, scale) {
+  const { x, y, width, height } = scaleBox(box, scale);
   Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
 }
 
-function sizeCanvas(canvas, { width, height }, ratio) {
-  const pixelWidth = Math.round(width * ratio);
-  const pixelHeight = Math.round(height * ratio);
+function sizeCanvas(canvas, { width, height, scale }, ratio) {
+  const pixelWidth = Math.round(width * scale * ratio);
+  const pixelHeight = Math.round(height * scale * ratio);
   if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
@@ -243,8 +257,11 @@ function drawRadar(context, layout, axes, scores) {
   });
 }
 
-function drawInk(context, layout, { clubs, goals, axes, scores, scoring }, flag) {
-  const { width, edge, taglineY, nameY, nameSize, metaY, numberY, notesY, notesStep, model, footerTop } = layout;
+function drawInk(context, layout, { clubs, goals, axes, scores, scoring, modelLabel }, flag) {
+  const {
+    width, edge, taglineY, nameY, nameSize, metaY, numberY, scoreLabelGap, scoreDetailGap,
+    notesY, notesStep, notesLead, notesLine, model, footerTop
+  } = layout;
   const centre = width / 2;
   const right = width - edge;
   const heading = { size: 9, color: palette.ice, spacing: .9 };
@@ -270,34 +287,34 @@ function drawInk(context, layout, { clubs, goals, axes, scores, scoring }, flag)
   const numberStyle = { size: clamp(width * .107, 29, 44), face: displayFace, weight: 700 };
   line(context, edge, numberY - 36, edge + 26, numberY - 36, palette.gold);
   type(context, league.value, edge, numberY, { ...numberStyle, color: palette.gold });
-  type(context, league.label, edge, numberY + 14, copy);
-  type(context, league.detail, edge, numberY + 27, tiny);
+  type(context, league.label, edge, numberY + scoreLabelGap, copy);
+  type(context, league.detail, edge, numberY + scoreDetailGap, tiny);
 
   line(context, right - 26, numberY - 36, right, numberY - 36, palette.ice);
   type(context, worldCup.value, right, numberY, { ...numberStyle, color: palette.ice, align: 'right' });
-  type(context, worldCup.label, right, numberY + 14, { ...copy, align: 'right' });
-  type(context, worldCup.detail, right, numberY + 27, { ...tiny, align: 'right' });
+  type(context, worldCup.label, right, numberY + scoreLabelGap, { ...copy, align: 'right' });
+  type(context, worldCup.detail, right, numberY + scoreDetailGap, { ...tiny, align: 'right' });
 
   type(context, 'CLUB CAREER', edge, notesY, heading);
   type(context, 'SIGNATURE GOALS', right, notesY, { ...heading, align: 'right' });
-  const firstNote = notesY + 19;
+  const firstNote = notesY + notesLead;
   line(context, edge + 1, firstNote - 7, edge + 1, firstNote + 2 * notesStep + 3, palette.rule);
   clubs.forEach(({ short, years, league }, index) => {
     const y = firstNote + index * notesStep;
     context.fillStyle = index === clubs.length - 1 ? palette.gold : palette.ice;
     context.fillRect(edge, y - 4, 3, 3);
     type(context, short, edge + 8, y, copy);
-    type(context, `${years} · ${league}`, edge + 8, y + 11, tiny);
+    type(context, `${years} · ${league}`, edge + 8, y + notesLine, tiny);
   });
   goals.forEach(({ date, opponent, note }, index) => {
-    const y = firstNote + index * notesStep;
-    type(context, date, right, y - 3, { ...tiny, color: palette.gold, align: 'right', spacing: .35 });
-    type(context, opponent, right, y + 8, { ...copy, align: 'right' });
-    type(context, note, right, y + 19, { ...tiny, align: 'right' });
+    const y = firstNote + index * notesStep - 3;
+    type(context, date, right, y, { ...tiny, color: palette.gold, align: 'right', spacing: .35 });
+    type(context, opponent, right, y + notesLine, { ...copy, align: 'right' });
+    type(context, note, right, y + 2 * notesLine, { ...tiny, align: 'right' });
   });
 
   const avatarCaptionY = Math.min(model.y + model.height + 10, footerTop - 7);
-  type(context, 'Sample avatar', centre, avatarCaptionY, { ...tiny, align: 'center' });
+  type(context, 'Sample · ' + modelLabel, centre, avatarCaptionY, { ...tiny, align: 'center' });
   line(context, edge, footerTop, right, footerTop, palette.rule);
   const honourY = layout.honours.y;
   type(context, 'WORLD CUP CHAMPION', edge, honourY + 9, { ...heading, color: palette.gold });
@@ -339,8 +356,8 @@ export function mountPosterArtwork(screen, facts, signal) {
   function redraw() {
     if (signal.aborted || !art.clientWidth || !art.clientHeight) return;
     layout = layoutPoster(art, nav);
-    putBox(radar, layout.radar);
-    putBox(honours, layout.honours);
+    putBox(radar, layout.radar, layout.scale);
+    putBox(honours, layout.honours, layout.scale);
     drawBackdrop(sizeCanvas(backdrop, layout, density), layout, stadium);
     arenaContext = sizeCanvas(arena, layout, density);
     drawScene(lastTime);
@@ -392,7 +409,7 @@ export function mountPosterArtwork(screen, facts, signal) {
 
   function capture() {
     const frame = document.createElement('canvas');
-    const outputScale = Math.min(3, 4096 / Math.max(layout.width, layout.height));
+    const outputScale = Math.min(3, 4096 / (Math.max(layout.width, layout.height) * layout.scale));
     const context = sizeCanvas(frame, layout, outputScale);
     context.drawImage(arena, 0, 0, layout.width, layout.height);
     context.drawImage(actor, 0, 0, layout.width, layout.height);
@@ -404,5 +421,5 @@ export function mountPosterArtwork(screen, facts, signal) {
     }, 'image/png'));
   }
 
-  return { resourceReady, paintActor, capture, getFraming: () => layout?.model };
+  return { resourceReady, paintActor, capture, getFraming: () => layout && scaleBox(layout.model, layout.scale) };
 }

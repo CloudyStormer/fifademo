@@ -355,10 +355,31 @@ button.player-card:active{transform:scale(.97)}
 .phone[data-route="welcome"] .app,.phone[data-route="sign-in"] .app{top:env(safe-area-inset-top,0px)}
 .welcome-screen,.signin-screen{background:#000;color:#fff;font-family:"Open Sans",Arial,sans-serif;font-weight:400;letter-spacing:0;font-synthesis:none}
 .welcome-brand{position:absolute;top:38px;left:0;right:0;display:flex;justify-content:center;z-index:2}.welcome-brand img{display:block}
-.welcome-motion{position:absolute;left:0;right:0;top:78px;height:489px;max-height:calc(100% - 185px);overflow:hidden;background:#000;pointer-events:none}
-.welcome-motion>img,.welcome-motion>video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;background:#000}.welcome-motion>video{opacity:0;transition:opacity .25s ease}.welcome-motion.is-playing>video{opacity:1}
+.welcome-motion{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.welcome-motion>img,.welcome-motion>video{
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:28% center;
+}
+.welcome-motion>video{opacity:0;transition:opacity .25s ease}
+.welcome-motion.is-playing>video{opacity:1}
+.welcome-motion::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg,rgba(0,0,0,.64),transparent 21%,transparent 49%,rgba(0,0,0,.64));
+}
 .welcome-content{position:absolute;left:33px;right:33px;bottom:68px;z-index:2;display:flex;flex-direction:column;align-items:stretch;gap:32px}
-.welcome-copy{display:flex;flex-direction:column;gap:4px}.welcome-copy h1{font-family:"Open Sans",Arial,sans-serif;font-size:36px;font-weight:400;line-height:44px;letter-spacing:0;margin:0}.welcome-copy p{font-family:"Open Sans",Arial,sans-serif;font-size:22px;font-weight:600;line-height:28px;letter-spacing:0;margin:0}
+.welcome-copy{display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 6px #000a}.welcome-copy h1{font-family:"Open Sans",Arial,sans-serif;font-size:36px;font-weight:400;line-height:44px;letter-spacing:0;margin:0}.welcome-copy p{font-family:"Open Sans",Arial,sans-serif;font-size:22px;font-weight:600;line-height:28px;letter-spacing:0;margin:0}
 .welcome-login{height:66px;min-height:66px;flex:none;width:100%;padding:0;display:grid;place-content:center;border-radius:8px;background:#007af9;color:#fff;font-family:"Open Sans",Arial,sans-serif;font-size:24px;font-weight:400;line-height:32px;letter-spacing:0}
 .signin-panel{color-scheme:light;position:absolute;inset:10px 0 0;background:#fff;border-radius:48px 48px 0 0;color:#001e3d;overflow:auto;display:flex;flex-direction:column;overscroll-behavior:contain;scrollbar-width:none;padding:30px 0 40px}.signin-main{flex:none}.signin-form{width:calc(100% - 46px);margin:0 23px}.signin-logo{width:114px;height:37px}.signin-logo img{transform:scale(.8507462687,.8409090909);transform-origin:top left}.signin-form h1{font-size:24px;line-height:32px;font-weight:400;margin:16px 0 0}
 .signin-form input{-webkit-appearance:none;appearance:none;width:calc(100% - 4px);margin:0 2px;height:46px;border:0;border-bottom:2px solid #aaa;background:#fff;color:#001e3d;padding:14px 0 6px;font-family:"Open Sans",Arial,sans-serif;font-size:16px;font-weight:400;line-height:24px;border-radius:0;outline-offset:2px}.signin-form input::placeholder{color:#697480;opacity:1}.signin-form input[aria-invalid="true"]{border-color:#c23434}

@@ -172,7 +172,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
         </div>
         <div class="pitch-switches">
           <button type="button" class="pitch-switch" role="switch" aria-checked="true" aria-label="Smooth camera transitions" data-smooth><span class="pitch-toggle" aria-hidden="true"></span>Smooth</button>
-          <button type="button" class="pitch-switch" role="switch" aria-checked="false" aria-label="Lock follow target" data-lock><span class="pitch-toggle" aria-hidden="true"></span><span data-lock-icon></span>Lock</button>
+          <button type="button" class="pitch-switch" role="switch" aria-checked="false" data-lock><span class="pitch-toggle" aria-hidden="true"></span><span data-lock-icon aria-hidden="true"></span><span data-lock-label>Lock player</span></button>
         </div>
         <h3 class="replay-section-title">CAMERA ANGLES</h3>
         <div class="pitch-cameras replay-angles" role="group" aria-label="Camera angles"></div>
@@ -318,7 +318,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     if (!rosters.hidden && active) revealInLane(active,active.parentElement,true);
     lockButton.hidden = angle !== 'follow' && !free;
     lockButton.disabled = free && (!engine || reviewElapsed !== null);
-    lockButton.setAttribute('aria-label', free ? 'Lock free camera pivot' : 'Lock follow target');
+    $('[data-lock-label]').textContent = free ? 'Lock area' : 'Lock player';
     lockButton.setAttribute('aria-checked', String(locked));
     $('[data-lock-icon]').innerHTML = icon(locked ? 'locked' : 'unlocked');
   }

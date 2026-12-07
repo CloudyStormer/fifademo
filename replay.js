@@ -1,4 +1,4 @@
-import { openPitchViewer } from "./pitch-viewer.js?v=33-front";
+import { openPitchViewer } from "./pitch-viewer.js?v=38-locks";
 
 const cube='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10v10M3 7l9 5 9-5"/></svg>';
 const backIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m14 5-7 7 7 7"/></svg>';
@@ -26,7 +26,7 @@ export function mountMatchFlow(root,{match,onClose,signal,onViewChange,onFullscr
   <div class="statistics-switch" role="tablist" aria-label="Statistics scope"><button type="button" role="tab" aria-selected="true" data-scope="player" aria-controls="performance-panel" id="scope-player">PLAYER</button><button type="button" role="tab" aria-selected="false" data-scope="team" aria-controls="performance-panel" id="scope-team">TEAM</button></div>
   <h2 class="line-heading statistics-heading">PERFORMANCE</h2>
   <div id="performance-panel" role="tabpanel" aria-labelledby="scope-player"></div>
-  <div class="statistics-actions">
+  <div class="statistics-actions" hidden>
    <button type="button" class="replay-pill" data-open-replay="hl">
     <span class="pill-icon" aria-hidden="true">▶</span><span class="pill-label">MATCH HIGHLIGHTS</span>
    </button>
@@ -39,6 +39,7 @@ export function mountMatchFlow(root,{match,onClose,signal,onViewChange,onFullscr
   <section class="highlights-screen" hidden aria-label="Match highlights reference"><div class="highlights-scroll"><div class="highlights-image-page"><img src="assets/match-highlights-reference.png" alt="Highlights: television feed, camera angles and first-half match events" width="1206" height="2622"><button type="button" class="highlights-close" data-highlights-back aria-label="Close highlights"></button></div></div></section>
   <div class="flow-toast" role="status" aria-live="polite"></div>`;
  const stats=root.querySelector('.statistics-screen'),highlights=root.querySelector('.highlights-screen');
+ const actions=root.querySelector('.statistics-actions');
  const toastEl=root.querySelector('.flow-toast');
  let currentView='statistics', pitchViewer=null, toastTimer;
  let viewReturnFocus=null;
@@ -47,6 +48,7 @@ export function mountMatchFlow(root,{match,onClose,signal,onViewChange,onFullscr
   scopeButtons.forEach(b=>{const selected=b.dataset.scope===value;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;});
   const panel=root.querySelector('#performance-panel');panel.setAttribute('aria-labelledby','scope-'+value);
   stats.dataset.scope=value;
+  actions.hidden=value!=='team';
   const labels=['Shot','Top speed','Distance covered','Pass accuracy'];
   const iconPositions=['-168.42%','-436.84%','-710.53%','-973.68%'];
   const pitchIcon='<svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 2h36v26H2zM20 2v26M2 10h7v10H2m36-10h-7v10h7"/><circle cx="20" cy="15" r="5"/><circle cx="11" cy="7" r="1"/><circle cx="29" cy="23" r="1"/></svg>';

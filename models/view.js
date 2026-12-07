@@ -5,16 +5,19 @@
     return '<button class="circle-button model-appearance-button" type="button" '+control+' aria-label="'+label+'" title="'+label+'"'+pressedAttribute+' aria-controls="model-stage">'+
       '<img src="'+asset+icon+'" width="18" height="18" alt="">'+'</button>';
   }
-  window.mountDemoModel = function(host, navigation, signal) {
+  window.mountDemoModel = function(host, navigation, signal, initialView = {}) {
     const modes = [
       {key:'ply', label:'3DGS'},
       {key:'scan', label:'Raw Mesh'},
       {key:'avatar', label:'Standardized Avatar', title:'Transfer Mesh'}
     ];
     const arrow = '<span class="workflow-arrow" aria-hidden="true"><svg viewBox="0 0 24 16"><path d="M2 8h18m-5-5 5 5-5 5"/></svg></span>';
+    const initialKey = modes.find(mode => mode.key === initialView.key)?.key || modes[0].key;
+    const initialAppearance = initialKey !== 'ply' && ['white','wireframe'].includes(initialView.appearance)
+      ? initialView.appearance : 'default';
     const tabs = modes.map(({key,label,title}, index) => {
-      const selected = index === 0;
-      return `${selected ? '' : arrow}
+      const selected = key === initialKey;
+      return `${index === 0 ? '' : arrow}
         <button id="model-tab-${index}" type="button" role="tab" class="model-tab${selected ? ' active' : ''}"
           data-model-key="${key}" aria-selected="${selected}" aria-controls="model-stage"
           tabindex="${selected ? 0 : -1}"${title ? ` title="${title}"` : ''}>
@@ -31,8 +34,8 @@
       '<span class="model-progress-text" aria-hidden="true">0%</span></div>'+
       '<fieldset class="model-appearance" aria-label="Model display controls" disabled>'+
       modelControl('model-reset.svg?v=19','Reset view','data-reset-model')+
-      modelControl('model-white.svg','White model','data-appearance="white"',false)+
-      modelControl('model-wireframe.svg?v=19','Wireframe','data-appearance="wireframe"',false)+
+      modelControl('model-white.svg','White model','data-appearance="white"',initialAppearance === 'white')+
+      modelControl('model-wireframe.svg?v=19','Wireframe','data-appearance="wireframe"',initialAppearance === 'wireframe')+
       modelControl('model-scale.svg?v=19','Scale view','data-scale-view',false)+'</fieldset>'+
       `<section class="scale-summary" hidden aria-labelledby="model-dimensions-title">
         <header class="scale-summary-heading">
@@ -58,8 +61,8 @@
       '<div class="gesture-demo" aria-hidden="true"><svg class="gesture-hand" viewBox="0 0 72 72"><path d="M27 36V17a4 4 0 0 1 8 0v17-6a4 4 0 0 1 8 0v7-5a4 4 0 0 1 8 0v8-3a4 4 0 0 1 8 0v14c0 11-7 17-17 17h-3c-6 0-9-3-12-7L15 43c-4-6 3-10 7-6l5 5"/><path class="second-finger" d="M43 30V18a4 4 0 0 0-8 0"/></svg><span class="gesture-direction">↔</span></div>'+
       '<strong data-gesture-title>Drag to rotate</strong><p data-gesture-copy>One finger or left mouse button</p><div class="gesture-dots" aria-hidden="true"><i class="active"></i><i></i><i></i></div></aside></section>';
     const screen = host.firstElementChild;
-    import('./stage.js?v=37-mobile-fixes').then(({mountStage}) => {
-      if (!signal.aborted) mountStage(screen,signal);
+    import('./stage.js?v=38-selection').then(({mountStage}) => {
+      if (!signal.aborted) mountStage(screen,signal,initialAppearance);
     }).catch(() => {
       if (signal.aborted) return;
       screen.querySelector('#model-stage').setAttribute('aria-busy','false');

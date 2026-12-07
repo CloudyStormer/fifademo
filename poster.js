@@ -1,4 +1,5 @@
-import { mountPosterArtwork, radarPoint } from './poster-art.js?v=34-depth-framing';
+import { mountPosterArtwork, radarPoint } from './poster-art.js?v=39-poster-action';
+import { openPlayerModel } from './models/stage.js?v=38-selection';
 
 import {throwIfAborted} from './models/loading.js?v=37-mobile-fixes';
 
@@ -88,7 +89,7 @@ function radarMarkup() {
   <div class="poster-legend" aria-label="Compare player profiles" role="group">${legend}</div>`;
 }
 
-function posterMarkup() {
+function posterMarkup(modelLabel) {
   const clubList = clubs.map(({ name, years, league, source }) =>
     `<li><a href="${source}" target="_blank" rel="noopener noreferrer">${name}</a><span>${years} · ${league}</span></li>`
   ).join('');
@@ -101,7 +102,7 @@ function posterMarkup() {
     <canvas class="poster-ink" aria-hidden="true"></canvas>
     <div class="sr-only">
       <h1 id="poster-player-name">Lionel Messi</h1>
-      <p>Own the Stage. Argentina · Forward · Left foot. Sample avatar.</p>
+      <p>Own the Stage. Argentina · Forward · Left foot. Sample model: ${modelLabel}.</p>
       <p>${scoring.map(({ value, label, detail }) => `${value} ${label}. ${detail}.`).join(' ')}</p>
       <p>2022 FIFA World Cup champion. 2014 and 2022 FIFA World Cup Golden Ball.</p>
     </div>
@@ -109,8 +110,8 @@ function posterMarkup() {
     <div class="poster-model" data-avatar-state="loading">
       <div class="poster-model-canvas"></div>
       <div class="poster-model-status">
-        <span role="status" data-avatar-status>Loading 3D avatar…</span>
-        <progress max="100" value="0" aria-label="Loading 3D avatar"></progress>
+        <span role="status" data-avatar-status>Loading ${modelLabel}…</span>
+        <progress max="100" value="0" aria-label="Loading ${modelLabel}"></progress>
         <button type="button" data-avatar-retry hidden>Retry</button>
       </div>
     </div>
@@ -247,11 +248,15 @@ function mountCapture(screen, artwork, signal) {
   return trigger;
 }
 
-export function mountPlayerPoster(screen, signal) {
-  screen.querySelector('.poster-content').innerHTML = posterMarkup();
+export function mountPlayerPoster(screen, signal, modelView = {}) {
+  const labels = {ply: '3DGS', scan: 'Raw Mesh', avatar: 'Standardized Avatar'};
+  const key = Object.hasOwn(labels, modelView.key) ? modelView.key : 'avatar';
+  const modelLabel = labels[key];
+  const appearance = key !== 'ply' && ['white','wireframe'].includes(modelView.appearance) ? modelView.appearance : 'default';
+  screen.querySelector('.poster-content').innerHTML = posterMarkup(modelLabel);
   const events = { signal };
   const artwork = mountPosterArtwork(screen, {
-    clubs, goals, axes, scoring, scores: comparisons.find(profile => profile.id === 'player').scores
+    clubs, goals, axes, scoring, modelLabel, scores: comparisons.find(profile => profile.id === 'player').scores
   }, signal);
   const capture = mountCapture(screen, artwork, signal);
   for (const button of screen.querySelectorAll('[data-open-poster-panel]')) {
@@ -275,24 +280,22 @@ export function mountPlayerPoster(screen, signal) {
   let loadSession;
   signal.addEventListener('abort', () => loadSession?.abort(), { once: true });
 
-  async function loadAvatar() {
+  async function loadModel() {
     loadSession?.abort();
     const session = loadSession = new AbortController();
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', 'Sample 3D avatar. Drag or use the arrow keys to rotate. Pinch to zoom and drag with two fingers to move.');
+    canvas.setAttribute('aria-label', modelLabel + '. Drag or use the arrow keys to rotate. Pinch to zoom and drag with two fingers to move.');
     canvasSlot.replaceChildren(canvas);
     model.dataset.avatarState = 'loading';
-    status.textContent = 'Loading 3D avatar…';
+    status.textContent = 'Loading ' + modelLabel + '…';
     progress.value = 0;
     progress.hidden = false;
     retry.hidden = true;
     capture.disabled = true;
     try {
-      const { openMesh } = await import('./models/mesh.js?v=37-mobile-fixes');
-      throwIfAborted(session.signal);
-      const viewer = await openMesh(canvas, 'avatar', session.signal, () => artwork.paintActor(canvas), {
+      const viewer = await openPlayerModel(canvas, key, session.signal, () => artwork.paintActor(canvas), {
         presentation: 'poster',
-        appearance: 'default',
+        appearance,
         getFraming: artwork.getFraming,
         onProgress(loaded, total) {
           if (!session.signal.aborted) progress.value = Math.min(99, loaded / total * 100);
@@ -306,6 +309,7 @@ export function mountPlayerPoster(screen, signal) {
         viewer.rotate(event.key === 'ArrowLeft' ? -.15 : .15);
       }, { signal: session.signal });
       model.dataset.avatarState = 'ready';
+      progress.value = 100;
       await artwork.resourceReady;
       if (!session.signal.aborted) capture.disabled = false;
     } catch (error) {
@@ -316,9 +320,9 @@ export function mountPlayerPoster(screen, signal) {
       status.textContent = '3D preview unavailable';
       progress.hidden = true;
       retry.hidden = false;
-      console.warn('Could not load poster avatar', error);
+      console.warn('Could not load poster model', error);
     }
   }
-  retry.addEventListener('click', loadAvatar, events);
-  loadAvatar();
+  retry.addEventListener('click', loadModel, events);
+  loadModel();
 }

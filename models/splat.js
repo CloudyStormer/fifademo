@@ -62,13 +62,23 @@ function attachDepthAnnotations(B, scene, batch, depthIsReady) {
   };
 }
 
-export async function openSplat(canvas,signal,onRender,onProgress) {
+export async function openSplat(canvas,signal,onRender,onProgress,{presentation,getFraming} = {}) {
+  const poster = presentation === 'poster';
   const [B,[splats]]=await Promise.all([loadEngine(),downloadModelFiles(['player.splat'],signal,onProgress)]);
   throwIfAborted(signal);
   const engine=new B.Engine(canvas,true,{alpha:true,stencil:true});
   const scene=new B.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new B.Color4(0,0,0,0);
   const camera=new B.ArcRotateCamera('orbit',Math.PI/2,Math.PI/2.2,3,new B.Vector3(0,.88,0),scene);
-  camera.fov=35*Math.PI/180;camera.attachControl(canvas,true);
+  const baseFov = 35*Math.PI/180;
+  camera.fov=baseFov;
+  if (poster) {
+    camera.minZ = .02;
+    camera.maxZ = 40;
+    canvas.style.touchAction='none';
+    camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+    camera.lowerBetaLimit = Math.PI * .36;
+  }
+  camera.attachControl(canvas,true);
   camera.lowerRadiusLimit=.45;camera.upperRadiusLimit=12;camera.upperBetaLimit=Math.PI*.495;
   camera.panningSensibility=1100;camera.wheelDeltaPercentage=.012;camera.pinchDeltaPercentage=.012;
   const pointerInput=camera.inputs.attached.pointers;
@@ -98,53 +108,55 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
   const low=bounds.minimumWorld.clone(),high=bounds.maximumWorld.clone();
   dimensions={height:high.y-low.y,width:high.x-low.x,depth:high.z-low.z};
   mesh.position.addInPlace(new B.Vector3(-(low.x+high.x)/2,-low.y,-(low.z+high.z)/2));
-  const worldMatrix = mesh.computeWorldMatrix(true);
-  const splatRows = new Float32Array(splats);
-  let top = 0;
-  for (let i = 8; i < splatRows.length; i += 8) {
-    if (splatRows[i + 1] > splatRows[top + 1]) top = i;
-  }
-  // The renderer flips the packed Y coordinate before applying the mesh transform.
-  const crown = B.Vector3.TransformCoordinates(
-    new B.Vector3(splatRows[top], -splatRows[top + 1], splatRows[top + 2]), worldMatrix
-  );
   // Splat files have no unit metadata. Keep their reconstruction scale explicit.
   const scaleSource='Reference scale · 1 unit = 1 m';
-  const hemisphere=new B.HemisphericLight('sky',new B.Vector3(0,1,0),scene);
-  hemisphere.intensity=1.1;hemisphere.groundColor=new B.Color3(.16,.21,.27);
-  const ground=B.MeshBuilder.CreateGround('metric floor',{width:24,height:24},scene);
-  ground.position.y=-.008;
-  const floor=new B.StandardMaterial('floor',scene);floor.diffuseColor=B.Color3.FromHexString('#172534');
-  floor.specularColor=B.Color3.Black();
-  const floorTexture=new B.DynamicTexture('floor fade',{width:256,height:256},scene,false);
-  floorTexture.getContext().drawImage(worldFloorCanvas(),0,0);floorTexture.update();floorTexture.hasAlpha=true;
-  floor.diffuseTexture=floorTexture;floor.useAlphaFromDiffuseTexture=true;ground.material=floor;
-  const segments=gridSegments();
-  const lines=segments.map(({a,b})=>[new B.Vector3(...a),new B.Vector3(...b)]);
-  const colors=segments.map(({major,alphaA,alphaB})=>{
-    const rgb=major?[.47,.58,.67]:[.34,.46,.54];
-    return[new B.Color4(...rgb,alphaA),new B.Color4(...rgb,alphaB)];
-  });
-  const grid=B.MeshBuilder.CreateLineSystem('0.20 metre grid',{lines,colors,useVertexAlpha:true},scene);grid.position.y=.002;grid.isPickable=false;
-  const shadow=B.MeshBuilder.CreateGround('contact shadow',{width:Math.max(.9,dimensions.width*1.35),height:Math.max(.7,dimensions.depth*2.6)},scene);
-  shadow.position.y=.004;shadow.isPickable=false;
-  const shadowMaterial=new B.StandardMaterial('soft contact',scene);
-  const texture=new B.DynamicTexture('contact falloff',{width:256,height:256},scene,false);
-  texture.getContext().drawImage(contactShadowCanvas(),0,0);texture.update();texture.hasAlpha=true;
-  shadowMaterial.diffuseTexture=texture;shadowMaterial.opacityTexture=texture;shadowMaterial.useAlphaFromDiffuseTexture=true;
-  shadowMaterial.disableLighting=true;shadowMaterial.emissiveColor=B.Color3.White();shadowMaterial.backFaceCulling=false;shadow.material=shadowMaterial;
-  const project=point=>{
-    const p=B.Vector3.TransformCoordinates(new B.Vector3(...point),scene.getTransformMatrix());
-    return{x:(p.x+1)*canvas.clientWidth/2,y:(1-p.y)*canvas.clientHeight/2,z:p.z};
-  };
-  overlay=createWorldOverlay(canvas, dimensions, project, [crown.x, crown.z],
-    batch=>attachDepthAnnotations(B,scene,batch,()=>depthMesh?.isReady()));
-  scene.onBeforeCameraRenderObservable.add(()=>overlay.update());
-  scene.onBeforeRenderingGroupObservable.add(()=>{
-    // Preserve the blended scan colors, but build a fresh depth buffer from its splat geometry.
-    engine.setDepthWrite(true);
-    engine.clear(null,false,true,false);
-  }, 1<<1);
+  if (!poster) {
+    const worldMatrix = mesh.computeWorldMatrix(true);
+    const splatRows = new Float32Array(splats);
+    let top = 0;
+    for (let i = 8; i < splatRows.length; i += 8) {
+      if (splatRows[i + 1] > splatRows[top + 1]) top = i;
+    }
+    // The renderer flips the packed Y coordinate before applying the mesh transform.
+    const crown = B.Vector3.TransformCoordinates(
+      new B.Vector3(splatRows[top], -splatRows[top + 1], splatRows[top + 2]), worldMatrix
+    );
+    const hemisphere=new B.HemisphericLight('sky',new B.Vector3(0,1,0),scene);
+    hemisphere.intensity=1.1;hemisphere.groundColor=new B.Color3(.16,.21,.27);
+    const ground=B.MeshBuilder.CreateGround('metric floor',{width:24,height:24},scene);
+    ground.position.y=-.008;
+    const floor=new B.StandardMaterial('floor',scene);floor.diffuseColor=B.Color3.FromHexString('#172534');
+    floor.specularColor=B.Color3.Black();
+    const floorTexture=new B.DynamicTexture('floor fade',{width:256,height:256},scene,false);
+    floorTexture.getContext().drawImage(worldFloorCanvas(),0,0);floorTexture.update();floorTexture.hasAlpha=true;
+    floor.diffuseTexture=floorTexture;floor.useAlphaFromDiffuseTexture=true;ground.material=floor;
+    const segments=gridSegments();
+    const lines=segments.map(({a,b})=>[new B.Vector3(...a),new B.Vector3(...b)]);
+    const colors=segments.map(({major,alphaA,alphaB})=>{
+      const rgb=major?[.47,.58,.67]:[.34,.46,.54];
+      return[new B.Color4(...rgb,alphaA),new B.Color4(...rgb,alphaB)];
+    });
+    const grid=B.MeshBuilder.CreateLineSystem('0.20 metre grid',{lines,colors,useVertexAlpha:true},scene);grid.position.y=.002;grid.isPickable=false;
+    const shadow=B.MeshBuilder.CreateGround('contact shadow',{width:Math.max(.9,dimensions.width*1.35),height:Math.max(.7,dimensions.depth*2.6)},scene);
+    shadow.position.y=.004;shadow.isPickable=false;
+    const shadowMaterial=new B.StandardMaterial('soft contact',scene);
+    const texture=new B.DynamicTexture('contact falloff',{width:256,height:256},scene,false);
+    texture.getContext().drawImage(contactShadowCanvas(),0,0);texture.update();texture.hasAlpha=true;
+    shadowMaterial.diffuseTexture=texture;shadowMaterial.opacityTexture=texture;shadowMaterial.useAlphaFromDiffuseTexture=true;
+    shadowMaterial.disableLighting=true;shadowMaterial.emissiveColor=B.Color3.White();shadowMaterial.backFaceCulling=false;shadow.material=shadowMaterial;
+    const project=point=>{
+      const p=B.Vector3.TransformCoordinates(new B.Vector3(...point),scene.getTransformMatrix());
+      return{x:(p.x+1)*canvas.clientWidth/2,y:(1-p.y)*canvas.clientHeight/2,z:p.z};
+    };
+    overlay=createWorldOverlay(canvas, dimensions, project, [crown.x, crown.z],
+      batch=>attachDepthAnnotations(B,scene,batch,()=>depthMesh?.isReady()));
+    scene.onBeforeCameraRenderObservable.add(()=>overlay.update());
+    scene.onBeforeRenderingGroupObservable.add(()=>{
+      // Preserve the blended scan colors, but build a fresh depth buffer from its splat geometry.
+      engine.setDepthWrite(true);
+      engine.clear(null,false,true,false);
+    }, 1<<1);
+  }
   function setDepthVisible(visible) {
     if (visible && !depthMesh) {
       depthMesh=mesh.clone('Measurement occlusion depth');
@@ -158,9 +170,11 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
     depthMesh?.setEnabled(visible);
   }
   const clearInertia=()=>{camera.inertialAlphaOffset=camera.inertialBetaOffset=camera.inertialRadiusOffset=0;camera.inertialPanningX=camera.inertialPanningY=0;};
-  const reset=()=>{stopFlight();clearInertia();camera.setTarget(new B.Vector3(0,dimensions.height*.48,0));camera.alpha=Math.PI/2;camera.beta=Math.atan2(homeDistance,dimensions.height*.12);camera.radius=homeDistance;};
+  const reset=()=>{stopFlight();clearInertia();camera.setTarget(new B.Vector3(0,dimensions.height*.48,0));camera.alpha=poster ? Math.atan2(1,.19) : Math.PI/2;camera.beta=Math.atan2(homeDistance,dimensions.height*.12);camera.radius=homeDistance;};
+  const rotate=angle=>{stopFlight();clearInertia();camera.alpha-=angle;};
   const zoom=value=>{stopFlight();camera.radius=Math.max(.45,Math.min(12,homeDistance/value));camera.inertialRadiusOffset=0;};
   const setScaleView=enabled=>{
+    if (!overlay) return;
     stopFlight();clearInertia();overlay.setVisible(enabled);
     setDepthVisible(enabled);
     const start={a:camera.alpha,b:camera.beta,r:camera.radius,t:camera.target.clone()};
@@ -181,10 +195,20 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
     else t.y+=key==='ArrowUp'?-.04:.04;camera.setTarget(t);
   };
   const resize=()=>{
-    if(!canvas.clientWidth||!canvas.clientHeight)return;
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if(!w||!h)return;
     const oldZoom=homeDistance/camera.radius;
-    engine.setHardwareScalingLevel(1/Math.min(devicePixelRatio,1.5));engine.resize();
-    homeDistance=.5*Math.max(dimensions.height*1.24,dimensions.width*1.38*canvas.clientHeight/canvas.clientWidth)/Math.tan(camera.fov/2)+dimensions.depth*.5;
+    engine.setHardwareScalingLevel(1/Math.min(devicePixelRatio,poster ? 2 : 1.5));engine.resize();
+    const frame=getFraming?.();
+    const aspect=frame ? frame.width/frame.height : w/h;
+    homeDistance=.5*Math.max(dimensions.height*(poster ? 1.03 : 1.24),dimensions.width*(poster ? 1.14 : 1.38)/aspect)/Math.tan(baseFov/2)+dimensions.depth*.5;
+    if (frame) {
+      // Expand the frustum from the portrait slot to the full artwork without cropping a zoomed player.
+      camera.unfreezeProjectionMatrix();
+      camera.fov=2*Math.atan(Math.tan(baseFov/2)*h/frame.height);
+      const shift=B.Matrix.Translation((2*frame.x+frame.width)/w-1, 1-(2*frame.y+frame.height)/h, 0);
+      camera.freezeProjectionMatrix(camera.getProjectionMatrix(true).multiply(shift));
+    }
     camera.radius=Math.max(.45,Math.min(12,homeDistance/oldZoom));
   };
   resize();reset();observer=new ResizeObserver(resize);observer.observe(canvas);
@@ -194,10 +218,10 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
   };
   engine.runRenderLoop(draw);draw();
   return {
-    reset,zoom,pan,setScaleView,dimensions,scaleSource,file:'player.splat',vertices:count,faces:0,fov:35,
+    reset,zoom,pan,rotate,setScaleView,dimensions,scaleSource,file:'player.splat',vertices:count,faces:0,fov:35,
     updateMeasurement(next) {
       scene.updateTransformMatrix();
-      overlay.update(next);
+      overlay?.update(next);
     }
   };
 }

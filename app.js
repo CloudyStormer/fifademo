@@ -53,7 +53,14 @@
     const previous = state.route;
     rememberScroll();closeSheet();state.route=route;
     const url='#'+route;
-    const entry = route==='poster' && previous==='model' ? {route,fromModel:true} : {route};
+    const entry = {route};
+    if (route === 'poster' && previous === 'model') {
+      const tab = app.querySelector('[data-model-key][aria-selected="true"]');
+      const material = app.querySelector('[data-appearance][aria-pressed="true"]');
+      const modelView = {key: tab.dataset.modelKey, appearance: material?.dataset.appearance || 'default'};
+      history.replaceState({...history.state, route: previous, modelView}, '');
+      Object.assign(entry, {fromModel: true, modelView});
+    }
     if(replace)history.replaceState(entry,'',url);else history.pushState(entry,'',url);
     render();
   }
@@ -215,30 +222,27 @@
     track.addEventListener('click',function(e){if(blockClick){e.preventDefault();e.stopPropagation();}},true);
   }
   function renderModel(){
-    const posterButton = `<button class="right poster-entry" type="button" data-action="poster" aria-label="Open player poster">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.8" width="12" height="14.4" rx="2"/><circle cx="10" cy="7.1" r="1.4"/><path d="M6.9 12a3.4 3.4 0 0 1 6.2 0M7 14.3h6"/></svg>
-      <span>Poster</span>
-    </button>`;
+    const posterButton = roundButton('poster-entry.svg','poster','Open player poster','right poster-entry',true);
     viewerSession = new AbortController();
-    window.mountDemoModel(app,nav(roundButton('model-back.svg','messi','Back to Messi profile','left'),posterButton),viewerSession.signal);
+    window.mountDemoModel(app,nav(roundButton('model-back.svg','messi','Back to Messi profile','left'),posterButton),viewerSession.signal, history.state?.modelView);
   }
   function renderPoster() {
     app.innerHTML = `<section class="screen poster-screen" aria-label="Player poster">
       <header class="poster-nav">
         ${roundButton('model-back.svg','close-poster','Back to 3D model')}
-        <button class="poster-capture" type="button" data-capture-poster aria-label="Capture poster" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5 9.6 4h4.8L16 6.5h3.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          <span>Capture</span>
+        <button class="circle-button yellow poster-capture" type="button" data-capture-poster aria-label="Capture poster" disabled>
+          ${img(ASSET+'poster-capture.svg','','',18,18)}
         </button>
+        <p class="poster-capture-status" role="status" data-capture-status></p>
       </header>
-      <p class="poster-capture-status" role="status" data-capture-status></p>
       <div class="poster-content"><p role="status">Loading player poster…</p></div>
     </section>`;
     viewerSession = new AbortController();
     const {signal} = viewerSession;
     const screen = app.firstElementChild;
-    import('./poster.js?v=37-mobile-fixes').then(({mountPlayerPoster}) => {
-      if (!signal.aborted) mountPlayerPoster(screen, signal);
+    const modelView = history.state?.modelView;
+    import('./poster.js?v=39-poster-action').then(({mountPlayerPoster}) => {
+      if (!signal.aborted) mountPlayerPoster(screen, signal, modelView);
     }).catch(() => {
       if (!signal.aborted) screen.querySelector('.poster-content').textContent = 'Could not open the player poster. Reload to retry.';
     });
@@ -291,7 +295,7 @@
     const root=document.createElement('div');phone.append(root);
     const session=matchFlowSession=new AbortController();
     app.inert=true;
-    import('./replay.js?v=33-front').then(({mountMatchFlow})=>{
+    import('./replay.js?v=40-team-actions').then(({mountMatchFlow})=>{
       if(session.signal.aborted){root.remove();return;}
       matchFlowAPI=mountMatchFlow(root,{match,signal:session.signal,onViewChange:writeFlowLocation,onFullscreenChange:recordReplayFullscreen,onClose:()=>{
         writeFlowLocation('messi');

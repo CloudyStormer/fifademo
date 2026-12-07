@@ -50,7 +50,18 @@ function paintCompletion(signal) {
   });
 }
 
-export function mountStage(screen, lifetime) {
+export async function openPlayerModel(canvas, key, signal, onRender, options) {
+  if (key === 'ply') {
+    const {openSplat} = await import('./splat.js?v=38-selection');
+    throwIfAborted(signal);
+    return openSplat(canvas, signal, onRender, options.onProgress, options);
+  }
+  const {openMesh} = await import('./mesh.js?v=37-mobile-fixes');
+  throwIfAborted(signal);
+  return openMesh(canvas, key, signal, onRender, options);
+}
+
+export function mountStage(screen, lifetime, initialAppearance = 'default') {
   const stage=screen.querySelector('#model-stage');
   const feedback=screen.querySelector('.model-feedback');
   const feedbackCopy=feedback.querySelector('.model-feedback-copy');
@@ -144,7 +155,7 @@ export function mountStage(screen, lifetime) {
   function setProgress(percent) {
     progress.value=percent;progressText.textContent=percent+'%';
   }
-  async function select(index) {
+  async function select(index, material = 'default') {
     if(current===index&&!session?.signal.aborted)return;
     current=index;session?.abort();viewer=null;hideGuide();
     updateScaleUI(false);session=new AbortController();
@@ -153,8 +164,8 @@ export function mountStage(screen, lifetime) {
     const modelKey=tab.dataset.modelKey;
     const modelLabel=tab.querySelector('.model-tab-label').textContent;
     const isSplat=modelKey==='ply';
-    controls.disabled=true;appearance='default';
-    appearanceButtons.forEach(b=>{b.disabled=isSplat;b.setAttribute('aria-pressed','false');});
+    controls.disabled=true;appearance=isSplat ? 'default' : material;
+    appearanceButtons.forEach(b=>{b.disabled=isSplat;b.setAttribute('aria-pressed',String(b.dataset.appearance===appearance));});
     buttons.forEach((btn,i)=>{
       btn.classList.toggle('active',i===index);btn.setAttribute('aria-selected',String(i===index));btn.tabIndex=i===index?0:-1;
     });
@@ -165,12 +176,9 @@ export function mountStage(screen, lifetime) {
     feedback.dataset.state='loading';feedbackCopy.textContent='Loading model…';feedback.hidden=false;
     setProgress(0);stage.setAttribute('aria-busy','true');zoom=1;
     try {
-      const lib=await import(isSplat?'./splat.js?v=37-mobile-fixes':'./mesh.js?v=37-mobile-fixes');
-      throwIfAborted(signal);
       const onProgress=(loaded,total)=>{if(!signal.aborted)setProgress(Math.min(99,Math.floor(loaded/total*100)));};
       const onRender=value=>{if(!signal.aborted)zoom=value;};
-      const result=isSplat?await lib.openSplat(canvas,signal,onRender,onProgress):
-        await lib.openMesh(canvas,modelKey,signal,onRender,{appearance,onProgress});
+      const result=await openPlayerModel(canvas,modelKey,signal,onRender,{appearance,onProgress});
       throwIfAborted(signal);setProgress(100);await paintCompletion(signal);throwIfAborted(signal);
       viewer=result;controls.disabled=false;
       // Stable, non-sensitive DOM diagnostics also make local model-unit checks inspectable.
@@ -234,5 +242,5 @@ export function mountStage(screen, lifetime) {
     else if(['+','=','-'].includes(e.key)){e.preventDefault();hideGuide();viewer?.zoom(zoom*(e.key==='-'?1/1.15:1.15));}
     else if(e.key.startsWith('Arrow')){e.preventDefault();hideGuide();viewer?.pan?.(e.key);}
   },events);
-  select(0);
+  select(buttons.findIndex(button=>button.getAttribute('aria-selected')==='true'), initialAppearance);
 }
