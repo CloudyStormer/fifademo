@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#edf2e8">
+  <meta name="theme-color" content="#171313">
   <meta name="description" content="Browse football player cards by country and open the 3D model viewer.">
-  <title>Player Gallery</title>
-  <link rel="stylesheet" href="styles.css?v=34-depth">
-  <link rel="stylesheet" href="gallery.css?v=35-player-gallery">
+  <title>Player 3D Gallery</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=36-player-polish">
+  <link rel="stylesheet" href="gallery.css?v=36-player-polish">
 </head>
 <body class="gallery-page" data-gallery-view="list">
   <main class="gallery" id="gallery-list" aria-labelledby="gallery-title">
     <header class="gallery-heading">
       <span class="gallery-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <h1 id="gallery-title">Player Gallery</h1>
+      <h1 id="gallery-title">Player 3D Gallery</h1>
     </header>
     <div class="gallery-filter">
       <label for="gallery-country">Country</label>
@@ -41,14 +42,13 @@
         </div>
         <div class="gallery-card-info">
           <div><strong></strong><small></small></div>
-          <span class="gallery-card-arrow" aria-hidden="true">↗</span>
         </div>
       </a>
     </li>
   </template>
   <script src="flags.js?v=10"></script>
   <script src="roster.js"></script>
-  <script src="models/view.js?v=35-player-gallery"></script>
-  <script type="module" src="gallery.js?v=35-player-gallery"></script>
+  <script src="models/view.js?v=36-player-polish"></script>
+  <script type="module" src="gallery.js?v=36-player-polish"></script>
 </body>
 </html>

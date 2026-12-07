@@ -64,7 +64,7 @@ export function mountStage(screen, lifetime) {
   const guideButton=screen.querySelector('[data-gesture-help]');
   const events={signal:lifetime};
   let session,current,viewer,zoom=1,appearance='default',scaleView=false;
-  let guideTimer,guideTimeout,introShown=false;
+  let guideTimer,introShown=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const phase=screen.querySelector('[data-measure-phase]'),clock=screen.querySelector('[data-measure-time]');
   const dimensionFields = summary.querySelectorAll('[data-dimension]');
@@ -103,7 +103,7 @@ export function mountStage(screen, lifetime) {
   function hideGuide() {
     guide.hidden=true;
     guideButton.setAttribute('aria-expanded','false');
-    clearInterval(guideTimer); clearTimeout(guideTimeout);
+    clearInterval(guideTimer);
   }
   function showGuide() {
     if(!viewer)return;
@@ -120,7 +120,6 @@ export function mountStage(screen, lifetime) {
       guide.querySelectorAll('.gesture-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index));
     };
     paint(); guideTimer=setInterval(()=>{index=(index+1)%steps.length;paint();},1500);
-    guideTimeout=setTimeout(hideGuide,4900);
   }
   function updateScaleUI(enabled) {
     stopMeasurement();scaleView=enabled;
@@ -164,7 +163,7 @@ export function mountStage(screen, lifetime) {
     feedback.dataset.state='loading';feedbackCopy.textContent='Loading model…';feedback.hidden=false;
     setProgress(0);stage.setAttribute('aria-busy','true');zoom=1;
     try {
-      const lib=await import(isSplat?'./splat.js?v=34-depth':'./mesh.js?v=34-depth-framing');
+      const lib=await import(isSplat?'./splat.js?v=36-neutral-color':'./mesh.js?v=34-depth-framing');
       signal.throwIfAborted();
       const onProgress=(loaded,total)=>{if(!signal.aborted)setProgress(Math.min(99,Math.floor(loaded/total*100)));};
       const onRender=value=>{if(!signal.aborted)zoom=value;};
@@ -193,6 +192,7 @@ export function mountStage(screen, lifetime) {
   },events);
   for(const button of appearanceButtons)button.addEventListener('click',()=>{
     if(!viewer?.setAppearance)return;
+    hideGuide();
     appearance=appearance===button.dataset.appearance?'default':button.dataset.appearance;
     viewer.setAppearance(appearance);
     appearanceButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.appearance===appearance)));
@@ -207,6 +207,7 @@ export function mountStage(screen, lifetime) {
   guideButton.addEventListener('click',()=>guide.hidden?showGuide():hideGuide(),events);
 
   stage.addEventListener('pointerdown',hideGuide,events);
+  stage.addEventListener('wheel',hideGuide,{...events,passive:true});
   const toggleZoom=()=>viewer?.zoom(zoom>1.1?1:1.45);
   stage.addEventListener('dblclick',e=>{if(!e.sourceCapabilities?.firesTouchEvents)toggleZoom();},events);
   const fingers=new Set();let tap,previous;
@@ -228,8 +229,8 @@ export function mountStage(screen, lifetime) {
   },events);
   stage.addEventListener('keydown',e=>{
     if(e.key==='Home'){e.preventDefault();reset();}
-    else if(['+','=','-'].includes(e.key)){e.preventDefault();viewer?.zoom(zoom*(e.key==='-'?1/1.15:1.15));}
-    else if(e.key.startsWith('Arrow')){e.preventDefault();viewer?.pan?.(e.key);}
+    else if(['+','=','-'].includes(e.key)){e.preventDefault();hideGuide();viewer?.zoom(zoom*(e.key==='-'?1/1.15:1.15));}
+    else if(e.key.startsWith('Arrow')){e.preventDefault();hideGuide();viewer?.pan?.(e.key);}
   },events);
   select(0);
 }

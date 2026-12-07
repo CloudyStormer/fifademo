@@ -66,6 +66,7 @@ const grid = document.querySelector('#gallery-grid');
 const select = document.querySelector('#gallery-country');
 const count = document.querySelector('[data-player-count]');
 const template = document.querySelector('#gallery-card-template');
+const galleryTitle = document.title;
 const cards = new Map();
 let activePlayer, viewer, listScroll = 0;
 
@@ -145,14 +146,18 @@ function showPlayer(player) {
   listing.hidden = true;
   model.hidden = false;
   document.body.dataset.galleryView = 'model';
-  document.title = player.name + ' · Player Gallery';
+  document.title = player.name + ' · ' + galleryTitle;
   window.mountDemoModel(modelContent, `<header class="nav gallery-model-header">
     <button type="button" class="circle-button left" data-gallery-back aria-label="Back to player gallery">
       <img src="assets/model-back.svg" width="18" height="18" alt="">
     </button>
-    <div class="gallery-model-title"><h1></h1><span>Shared 3D sample</span></div>
+    <div class="gallery-model-title"><h1></h1>
+      <p class="gallery-model-country"><img width="14" height="10" alt=""><span></span></p>
+    </div>
   </header>`, viewer.signal);
   modelContent.querySelector('h1').textContent = player.name;
+  modelContent.querySelector('.gallery-model-country img').src = window.FLAG_ASSETS[player.country];
+  modelContent.querySelector('.gallery-model-country span').textContent = countries[player.country].name;
   modelContent.querySelector('[data-gallery-back]').focus({ preventScroll: true });
 }
 
@@ -166,7 +171,7 @@ function showListing() {
   model.hidden = true;
   listing.hidden = false;
   document.body.dataset.galleryView = 'list';
-  document.title = 'Player Gallery';
+  document.title = galleryTitle;
   if (previous) {
     window.scrollTo(0, listScroll);
     const item = cards.get(previous.id);

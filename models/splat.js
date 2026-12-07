@@ -63,13 +63,8 @@ function attachDepthAnnotations(B, scene, batch, depthIsReady) {
 }
 
 export async function openSplat(canvas,signal,onRender,onProgress) {
-  const useGzip=typeof DecompressionStream==='function';
-  const files=downloadModelFiles(['player.splat',useGzip?'player.sh.gz':'player.sh'],signal,onProgress).then(async([splats,coefficients])=>{
-    signal.throwIfAborted();
-    if(useGzip)coefficients=await new Response(new Blob([coefficients]).stream().pipeThrough(new DecompressionStream('gzip'),{signal})).arrayBuffer();
-    return [splats,coefficients];
-  });
-  const [B,[splats,coefficients]]=await Promise.all([loadEngine(),files]);signal.throwIfAborted();
+  const [B,[splats]]=await Promise.all([loadEngine(),downloadModelFiles(['player.splat'],signal,onProgress)]);
+  signal.throwIfAborted();
   const engine=new B.Engine(canvas,true,{alpha:true,stencil:true});
   const scene=new B.Scene(engine);scene.useRightHandedSystem=true;scene.clearColor=new B.Color4(0,0,0,0);
   const camera=new B.ArcRotateCamera('orbit',Math.PI/2,Math.PI/2.2,3,new B.Vector3(0,.88,0),scene);
@@ -90,12 +85,9 @@ export async function openSplat(canvas,signal,onRender,onProgress) {
     stopFlight();overlay?.dispose();engine.stopRenderLoop();observer?.disconnect();camera.detachControl();
     scene.dispose();engine.dispose();lose?.loseContext();
   },{once:true});
-  const count=splats.byteLength/32,block=count*16,width=engine.getCaps().maxTextureSize;
-  const padded=width*Math.ceil(count/width)*16,sh=[];
-  for(let offset=0;offset<coefficients.byteLength;offset+=block){
-    const texture=new Uint8Array(padded);texture.set(new Uint8Array(coefficients,offset,block));sh.push(texture);
-  }
-  mesh.updateData(splats,sh);signal.throwIfAborted();
+  const count=splats.byteLength/32;
+  // The captured base colors keep strong directional tints out of the inspection view.
+  mesh.updateData(splats);signal.throwIfAborted();
   // Wait for the Gaussian worker as well as shader compilation before measuring or revealing it.
   await new Promise((resolve,reject)=>{
     const abort=()=>reject(signal.reason);signal.addEventListener('abort',abort,{once:true});
