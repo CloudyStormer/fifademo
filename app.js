@@ -21,7 +21,8 @@
   ];
   const metricLabels=['Shot','Top speed','Distance covered','Pass accuracy'];
   const iconLeft=['-168.42%','-436.84%','-710.53%','-973.68%'];
-  const state={route:'teams',query:'',teamsScroll:0,rosterScroll:0,match:0};
+  const screenRoutes = ['welcome','sign-in','teams','argentina','messi','model','poster'];
+  const state={route:'welcome',query:'',teamsScroll:0,rosterScroll:0,match:0};
   let lastFocus=null;
   let carouselTarget=null;
   function escapeHTML(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -32,7 +33,7 @@
     return '<button type="button" class="circle-button '+(position||'')+(yellow?' yellow':'')+'" data-action="'+action+'" aria-label="'+label+'">'+img(ASSET+icon,'','',18,18)+'</button>';
   }
   function nav(left,right){
-    return '<nav class="nav" aria-label="App navigation">'+(left||'')+img(ASSET+'list1-imgFifaLogo.svg','logo','FIFA',68,22)+(right||'')+'</nav>';
+    return '<nav class="nav" aria-label="App navigation">'+(left||'')+'<button type="button" class="brand-home" data-action="welcome" aria-label="Back to login" title="Back to login">'+img(ASSET+'list1-imgFifaLogo.svg','logo','FIFA',68,22)+'</button>'+(right||'')+'</nav>';
   }
   function emblem(){
     return '<div class="emblem" role="img" aria-label="FIFA World Cup 2026">'+img(ASSET+'list1-imgWorldCupEmblem.png','','')+'</div>';
@@ -49,27 +50,70 @@
     const roster=document.querySelector('.roster-scroll');if(roster)state.rosterScroll=roster.scrollTop;
   }
   function go(route,replace){
+    const previous = state.route;
     rememberScroll();closeSheet();state.route=route;
     const url='#'+route;
-    if(replace)history.replaceState({route:route},'',url);else history.pushState({route:route},'',url);
+    const entry = route==='poster' && previous==='model' ? {route,fromModel:true} : {route};
+    if(replace)history.replaceState(entry,'',url);else history.pushState(entry,'',url);
     render();
   }
-  let modelSession;
+  let viewerSession, matchFlowSession, matchFlowAPI, welcomeSession;
+  let matchFlowView, matchFlowIndex;
+  const flowRoutes = ['statistics','replay','highlights'];
+  function closeMatchFlow(){matchFlowSession?.abort();matchFlowSession=null;matchFlowAPI=null;matchFlowView=null;app.inert=false;}
   function render(){
-    modelSession?.abort();
-    modelSession = null;
+    welcomeSession?.abort();welcomeSession=null;
+    closeMatchFlow();
+    viewerSession?.abort();
+    viewerSession = null;
     phone.dataset.route=state.route;
-    if(state.route==='argentina')renderRoster();
+    if(state.route==='welcome')renderWelcome();
+    else if(state.route==='sign-in')renderSignIn();
+    else if(state.route==='argentina')renderRoster();
     else if(state.route==='messi')renderPlayer();
     else if(state.route==='model')renderModel();
+    else if(state.route==='poster')renderPoster();
     else{state.route='teams';renderTeams();}
-    const labels={teams:'Teams · scroll down to Argentina',argentina:'Argentina · select Messi in Attackers',messi:'Lionel Messi · swipe between three matches',model:'3D model · drag to rotate · pinch to zoom'};
+    const labels={welcome:'FIFA Player App · Welcome', 'sign-in':'Local sign-in preview · no credentials are sent',teams:'Teams · scroll down to Argentina',argentina:'Argentina · select Messi in Attackers',messi:'Lionel Messi · swipe between three matches',model:'3D model · drag to rotate · pinch to zoom',poster:'Lionel Messi · interactive player poster'};
     caption.textContent=labels[state.route];
-    announce.textContent={teams:'Teams',argentina:'Argentina squad',messi:'Lionel Messi, recent matches',model:'Interactive 3D model'}[state.route];
+    announce.textContent={welcome:'Welcome to the FIFA Player App','sign-in':'Sign in',teams:'Teams',argentina:'Argentina squad',messi:'Lionel Messi, recent matches',model:'Interactive 3D model',poster:'Lionel Messi player poster'}[state.route];
+  }
+  function loginStatus(prefix){
+    return '<div class="login-status" aria-hidden="true">'+img(ASSET+prefix+'status-time.svg','login-status-time','')+img(ASSET+prefix+'status-right.svg','login-status-right','')+'</div>';
+  }
+  function renderWelcome(){
+    app.innerHTML='<section class="screen welcome-screen" aria-label="FIFA Player App welcome">'+loginStatus('login-')+
+      '<div class="welcome-motion" aria-label="Blue particle footballer performing a bicycle kick and dissolving"><img id="welcome-poster" src="assets/welcome-actor-first-frame.jpg" alt="" width="1206" height="1411"><video id="welcome-video" muted loop playsinline preload="none" aria-hidden="true"></video></div>'+
+      '<div class="welcome-brand">'+img(ASSET+'login-fifa-white.svg','','FIFA',68,22)+'</div>'+
+      '<div class="welcome-content"><div class="welcome-copy"><h1>WELCOME</h1><p>The FIFA Player App provides you with all your official FIFA Football data in one single place.</p></div><button type="button" class="welcome-login" data-action="sign-in">LOGIN</button></div></section>';
+    welcomeSession=new AbortController();const {signal}=welcomeSession;
+    import('./welcome-motion.js?v=19').then(({mountWelcomeMotion})=>{
+      if(!signal.aborted)mountWelcomeMotion(app.querySelector('#welcome-video'),app.querySelector('#welcome-poster'),signal);
+    }).catch(()=>{});
+  }
+  function renderSignIn(){
+    app.innerHTML='<section class="screen signin-screen" aria-label="Sign in">'+loginStatus('login-input-')+
+      '<div class="signin-panel"><button type="button" class="signin-return" data-action="welcome">Back to welcome</button><div class="signin-main"><form class="signin-form" novalidate><div class="signin-logo">'+img(ASSET+'login-fifa-blue.svg','','FIFA',134,44)+'</div><h1>Sign in</h1>'+
+      '<label class="sr-only" for="signin-email">Email</label><input id="signin-email" name="email" type="email" placeholder="Email" autocomplete="email" required aria-describedby="signin-message">'+
+      '<button type="button" class="signin-recovery" data-signin-help="recovery">Can’t access your account?</button><p class="signin-message" id="signin-message" role="status" hidden></p><div class="signin-next-row"><button type="submit" class="signin-next">Next</button></div>'+
+      '<div class="signin-notice"><p>Welcome to the FIFA Azure Portal sign-in<br>page.</p><p>FIFA employees: Sign in with your fifa.org<br>email address and regular password.</p></div></form>'+
+      '<button type="button" class="signin-options" data-signin-help="options">'+img(ASSET+'login-key.svg','','',26,26)+'<span>Sign-in options</span></button></div>'+
+      '<footer class="signin-footer"><button type="button" data-signin-help="terms">Terms of use</button><button type="button" data-signin-help="privacy">Privacy &amp; cookies</button><button type="button" class="signin-more" data-signin-help="more" aria-label="More sign-in information">'+img(ASSET+'login-more.svg','','',18.4404,2.44043)+'</button></footer></div></section>';
+    const form=app.querySelector('.signin-form'),email=app.querySelector('#signin-email'),message=app.querySelector('#signin-message');
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      if(!email.value.trim()||!email.validity.valid){message.hidden=false;message.textContent='Enter a valid email address.';email.setAttribute('aria-invalid','true');email.focus();return;}
+      email.value='';go('teams');
+    });
+    email.addEventListener('input',()=>{email.removeAttribute('aria-invalid');message.hidden=true;});
+    for(const button of app.querySelectorAll('[data-signin-help]'))button.addEventListener('click',()=>{
+      const titles={recovery:'ACCOUNT HELP',options:'SIGN-IN OPTIONS',terms:'TERMS OF USE',privacy:'PRIVACY & COOKIES',more:'LOCAL DEMO'};
+      showSheet(titles[button.dataset.signinHelp],'<p class="sheet-subtitle">This local preview does not authenticate accounts or send credentials. Enter a valid email address and select Next to explore the demo.</p>');
+    });
   }
   function renderTeams(){
     app.innerHTML='<section class="screen teams-screen" aria-label="Teams">'+
-      nav(roundButton('list1-imgDensityMedium.svg','menu','Open menu','left'))+
+      nav(roundButton('list1-imgDensityMedium.svg','menu','Open menu','left'),roundButton('login-return.svg','welcome','Back to login','right'))+
       '<div class="tournament">'+emblem()+'<p>FIFA World Cup 2026™</p></div>'+
       '<h1 class="line-heading teams-heading">TEAMS</h1>'+
       '<label class="search-box"><span class="sr-only">Search teams</span><input id="team-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search teams" value="'+escapeHTML(state.query)+'">'+img(ASSET+'list1-imgSearch.svg','','',18,18)+'</label>'+
@@ -173,42 +217,43 @@
     track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);
     track.addEventListener('click',function(e){if(blockClick){e.preventDefault();e.stopPropagation();}},true);
   }
-  function modelControl(icon,label,control,pressed){
-    const pressedAttribute=pressed===undefined?'':' aria-pressed="'+pressed+'"';
-    return '<button class="circle-button model-appearance-button" type="button" '+control+' aria-label="'+label+'" title="'+label+'"'+pressedAttribute+' aria-controls="model-stage">'+
-      img(ASSET+icon,'','',18,18)+'</button>';
-  }
   function renderModel(){
-    const modes = ['Raw Mesh','Transferred Mesh','3D Gaussian Splatting'];
-    app.innerHTML='<section class="screen model-screen" aria-label="3D player model">'+nav(roundButton('model-back.svg','messi','Back to Messi profile','left'))+
-      '<div class="model-tabs" role="tablist" aria-label="Model render modes">'+modes.map((label,i) => '<button type="button" role="tab" class="model-tab'+(i===0?' active':'')+'" aria-selected="'+(i===0)+'" aria-controls="model-stage">'+label+'</button>').join('')+'</div>'+
-      '<div class="model-stage" id="model-stage" role="tabpanel" tabindex="0" aria-busy="true" aria-label="Interactive player model"></div>'+
-      '<div class="model-feedback" data-state="loading">'+
-      '<span class="model-feedback-copy" role="status">Loading model…</span>'+
-      '<progress class="model-progress" max="100" value="0" aria-label="Model loading progress"></progress>'+
-      '<span class="model-progress-text" aria-hidden="true">0%</span></div>'+
-      '<fieldset class="model-appearance" aria-label="Model display controls" disabled>'+
-      modelControl('model-reset.svg?v=9','Reset model','data-reset-model')+
-      modelControl('model-white.svg','White model','data-appearance="white"',false)+
-      modelControl('model-wireframe.svg?v=9','Wireframe','data-appearance="wireframe"',false)+
-      modelControl('model-environment.svg','Environment light','data-environment-light',false)+'</fieldset>'+
-      '<div class="model-information"><dl aria-label="Model information">'+
-      '<div><dt>Player ID</dt><dd>627233654</dd></div>'+
-      '<div><dt>Mesh</dt><dd data-field="asset">—</dd></div>'+
-      '<div><dt>Vertices</dt><dd data-field="vertices">—</dd></div>'+
-      '<div><dt>Faces</dt><dd data-field="faces">—</dd></div>'+
-      '<div><dt>FOV</dt><dd data-field="fov">—</dd></div>'+
-      '<div><dt>FPS</dt><dd data-field="fps">—</dd></div></dl></div></section>';
-    modelSession = new AbortController();
-    const {signal} = modelSession;
-    import('./models/stage.js?v=9').then(({mountStage}) => {
-      if (!signal.aborted) mountStage(app.querySelector('.model-screen'),signal);
+    const posterButton = `<button class="right poster-entry" type="button" data-action="poster" aria-label="Open player poster">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.8" width="12" height="14.4" rx="2"/><circle cx="10" cy="7.1" r="1.4"/><path d="M6.9 12a3.4 3.4 0 0 1 6.2 0M7 14.3h6"/></svg>
+      <span>Poster</span>
+    </button>`;
+    viewerSession = new AbortController();
+    window.mountDemoModel(app,nav(roundButton('model-back.svg','messi','Back to Messi profile','left'),posterButton),viewerSession.signal);
+  }
+  function renderPoster() {
+    app.innerHTML = `<section class="screen poster-screen" aria-label="Player poster">
+      <header class="poster-nav">
+        ${roundButton('model-back.svg','close-poster','Back to 3D model')}
+        <button class="poster-capture" type="button" data-capture-poster aria-label="Capture poster" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5 9.6 4h4.8L16 6.5h3.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V8a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <span>Capture</span>
+        </button>
+      </header>
+      <p class="poster-capture-status" role="status" data-capture-status></p>
+      <div class="poster-content"><p role="status">Loading player poster…</p></div>
+    </section>`;
+    viewerSession = new AbortController();
+    const {signal} = viewerSession;
+    const screen = app.firstElementChild;
+    import('./poster.js?v=34-depth-framing').then(({mountPlayerPoster}) => {
+      if (!signal.aborted) mountPlayerPoster(screen, signal);
     }).catch(() => {
-      if (signal.aborted) return;
-      app.querySelector('#model-stage').setAttribute('aria-busy','false');
-      app.querySelector('.model-feedback').dataset.state='error';
-      app.querySelector('.model-feedback-copy').textContent='Could not open the 3D viewer. Reload to retry.';
+      if (!signal.aborted) screen.querySelector('.poster-content').textContent = 'Could not open the player poster. Reload to retry.';
     });
+  }
+  function closePoster() {
+    const panel = app.querySelector('.poster-panel[open]');
+    if (panel) {
+      panel.close();
+      return;
+    }
+    if (history.state?.fromModel) history.back();
+    else go('model', true);
   }
   function showSheet(title,body){
     lastFocus=document.activeElement;
@@ -220,9 +265,49 @@
     overlay.innerHTML='';
     if(lastFocus&&lastFocus.isConnected)lastFocus.focus({preventScroll:true});
   }
-  function showStats(index){
-    const m=matches[index==null?state.match:Number(index)];
-    showSheet('MATCH STATISTICS','<p class="sheet-subtitle">'+m.home+' '+m.score+' '+m.away+'<br>'+m.date+' · GMT-4</p><dl class="stats-rows">'+m.metrics.map(function(v,i){return '<dt>'+metricLabels[i]+'</dt><dd>'+v+'</dd>';}).join('')+'</dl><p class="sheet-note">Sample match data for this interactive preview.</p>');
+  function writeFlowLocation(view){
+    const previous = location.hash.slice(1);
+    matchFlowView=view;
+    if(previous===view)return;
+    const ascending=view==='messi'||(view==='statistics'&&flowRoutes.includes(previous));
+    if(ascending && history.state?.parent===view){history.back();return;}
+    const next={route:view,match:matchFlowIndex};
+    if(ascending)history.replaceState(next,'','#'+view);
+    else history.pushState({...next,parent:previous},'','#'+view);
+  }
+  function recordReplayFullscreen(expanded){
+    if(location.hash!=='#replay')return;
+    // A Back gesture should collapse the landscape player before leaving the replay.
+    if(expanded && !history.state?.replayFullscreen){
+      history.pushState({...history.state,route:'replay',match:matchFlowIndex,replayFullscreen:true},'',location.href);
+    }else if(!expanded && history.state?.replayFullscreen){
+      history.back();
+    }
+  }
+  function showStats(index,initialView='statistics',fromLocation=false){
+    closeMatchFlow();
+    matchFlowIndex=index==null?state.match:Number(index);
+    const match=matches[matchFlowIndex];
+    matchFlowView=initialView;
+    if(!fromLocation)writeFlowLocation(initialView);
+    const returnFocus=document.activeElement;
+    const root=document.createElement('div');phone.append(root);
+    const session=matchFlowSession=new AbortController();
+    app.inert=true;
+    import('./replay.js?v=33-front').then(({mountMatchFlow})=>{
+      if(session.signal.aborted){root.remove();return;}
+      matchFlowAPI=mountMatchFlow(root,{match,signal:session.signal,onViewChange:writeFlowLocation,onFullscreenChange:recordReplayFullscreen,onClose:()=>{
+        writeFlowLocation('messi');
+        closeMatchFlow();returnFocus?.focus({preventScroll:true});
+      }});
+      if(matchFlowView!=='statistics')matchFlowAPI.setView(matchFlowView);
+    }).catch(()=>{
+      if(session.signal.aborted)return;
+      closeMatchFlow();
+      history.replaceState({route:'messi'},'','#messi');
+      showSheet('REPLAY UNAVAILABLE','<p>Could not open the replay. Close this message and try again.</p>');
+    });
+    session.signal.addEventListener('abort',()=>root.remove(),{once:true});
   }
   function showMatches(){
     showSheet('RECENT MATCHES',matches.map(function(m,i){return '<button type="button" class="sheet-link'+(state.match===i?' selected':'')+'" data-action="pick-match" data-index="'+i+'">'+m.home+' '+m.score+' '+m.away+'<small>'+m.date+'</small></button>';}).join(''));
@@ -231,8 +316,9 @@
     if(e.target.dataset.dismiss==='true'){closeSheet();return;}
     const button=e.target.closest('[data-action]');if(!button)return;
     const action=button.dataset.action;
-    if(['teams','argentina','messi','model'].includes(action))go(action);
-    else if(action==='menu')showSheet('FIFA PLAYER', '<button type="button" class="sheet-link" data-action="teams">Teams<small>FIFA World Cup 2026™</small></button><button type="button" class="sheet-link" data-action="argentina">Argentina<small>Explore the squad</small></button><button type="button" class="sheet-link" data-action="messi">Lionel Messi<small>Recent match performance</small></button>');
+    if(screenRoutes.includes(action))go(action);
+    else if(action==='close-poster')closePoster();
+    else if(action==='menu')showSheet('FIFA PLAYER', '<button type="button" class="sheet-link" data-action="teams">Teams<small>FIFA World Cup 2026™</small></button><button type="button" class="sheet-link" data-action="argentina">Argentina<small>Explore the squad</small></button><button type="button" class="sheet-link" data-action="messi">Lionel Messi<small>Recent match performance</small></button><button type="button" class="sheet-link" data-action="welcome">Back to login<small>Return to the welcome screen</small></button>');
     else if(action==='stats')showStats(button.dataset.matchIndex);
     else if(action==='matches')showMatches();
     else if(action==='select-match')selectMatch(Number(button.dataset.index));
@@ -240,7 +326,15 @@
     else if(action==='close-sheet')closeSheet();
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){if(overlay.innerHTML)closeSheet();else if(state.route==='model')go('messi');else if(state.route==='messi')go('argentina');else if(state.route==='argentina')go('teams');}
+    if(e.key==='Escape'){
+      if(matchFlowSession){e.preventDefault();matchFlowAPI?.back();return;}
+      if(overlay.innerHTML)closeSheet();
+      else if(state.route==='poster'&&!app.querySelector('.poster-panel[open]'))closePoster();
+      else if(state.route==='model')go('messi');
+      else if(state.route==='messi')go('argentina');
+      else if(state.route==='argentina')go('teams');
+      else if(state.route==='sign-in')go('welcome');
+    }
     if(e.key==='Tab'&&overlay.innerHTML){
       const focusable=Array.from(overlay.querySelectorAll('button,[href],input,[tabindex="0"]'));
       if(!focusable.length)return;
@@ -248,11 +342,31 @@
       else if(!e.shiftKey&&document.activeElement===focusable[focusable.length-1]){e.preventDefault();focusable[0].focus();}
     }
   });
-  document.getElementById('restart-preview').addEventListener('click',function(){state.query='';state.teamsScroll=0;state.rosterScroll=0;state.match=0;go('teams');});
-  window.addEventListener('popstate',function(){rememberScroll();closeSheet();state.route=location.hash.slice(1)||'teams';render();});
+  document.getElementById('restart-preview').addEventListener('click',function(){state.query='';state.teamsScroll=0;state.rosterScroll=0;state.match=0;go('welcome');});
+  function readLocation(){
+    const route=location.hash.slice(1)||'welcome';
+    if(flowRoutes.includes(route)){
+      const saved=history.state?.match;
+      const index=Number.isInteger(saved)&&matches[saved]?saved:state.match;
+      if(matchFlowSession && index===matchFlowIndex){
+        matchFlowView=route;
+        if(route==='replay')matchFlowAPI?.exitFullscreen?.();
+        matchFlowAPI?.setView(route);
+        return;
+      }
+      state.route='messi';state.match=index;
+      render();showStats(index,route,true);
+      return;
+    }
+    if(route==='messi' && state.route==='messi' && app.querySelector('.player-screen')){
+      closeMatchFlow();return;
+    }
+    state.route=screenRoutes.includes(route)?route:'welcome';
+    if(state.route!==route)history.replaceState({route:state.route},'','#'+state.route);
+    render();
+  }
+  window.addEventListener('popstate',function(){rememberScroll();closeSheet();readLocation();});
   window.addEventListener('resize',function(){const track=document.getElementById('match-track');if(track)track.scrollTo({left:state.match*track.clientWidth,behavior:'instant'});});
-  const initial=location.hash.slice(1);
-  state.route=['teams','argentina','messi','model'].includes(initial)?initial:'teams';
-  history.replaceState({route:state.route},'','#'+state.route);
-  render();
+  if(!location.hash)history.replaceState({route:'welcome'},'','#welcome');
+  readLocation();
 })();

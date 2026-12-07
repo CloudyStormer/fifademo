@@ -1,187 +1,235 @@
-const modes = [
-  {key:'scan', name:'Raw Mesh'}, {key:'avatar', name:'Transferred Mesh'}, {key:'ply', name:'3D Gaussian Splatting'}
-];
+const crownStart = 900;
+const expansionStart = 1120;
+const descentStart = 1450;
+const groundContact = 3250;
+const measurementDuration = 3400;
+
+function measurementAt(dimensions, elapsed) {
+  const clampUnit = value => Math.min(1, Math.max(0, value));
+  const expansion = clampUnit((elapsed - expansionStart) / (descentStart - expansionStart));
+  const descent = clampUnit((elapsed - descentStart) / (groundContact - descentStart));
+  const fade = clampUnit((elapsed - groundContact) / (measurementDuration - groundContact));
+  const spanProgress = 1 - (1 - clampUnit(elapsed / 1425)) ** 3;
+  const finalHeight = Math.round(Number(dimensions.height.toFixed(2)) * 100);
+  // Centimetre rounding must not show the final height before the plane touches the floor.
+  const height = descent === 1 ? finalHeight
+    : Math.min(Math.round(dimensions.height * descent * 100), Math.max(0, finalHeight - 1));
+  const phase = elapsed < crownStart ? 'axes'
+    : elapsed < descentStart ? 'crown'
+    : elapsed < groundContact ? 'scanning' : 'ready';
+  return {
+    elapsed,
+    phase,
+    complete: elapsed >= measurementDuration,
+    spread: expansion * expansion * (3 - 2 * expansion),
+    planeHeight: dimensions.height * (1 - descent),
+    crownOpacity: clampUnit((elapsed - crownStart) / 60) * (1 - expansion),
+    planeOpacity: clampUnit(expansion * 4) * (1 - fade),
+    values: {
+      height: (height / 100).toFixed(2) + ' m',
+      width: (dimensions.width * spanProgress).toFixed(2) + ' m',
+      depth: (dimensions.depth * spanProgress).toFixed(2) + ' m'
+    }
+  };
+}
 
 function paintCompletion(signal) {
   if (document.hidden) return Promise.resolve();
-  // Paint the completed progress bar once before revealing the canvas.
   return new Promise(resolve => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
+    let frame=requestAnimationFrame(() => {frame=requestAnimationFrame(finish);});
     function finish() {
       cancelAnimationFrame(frame);
-      signal.removeEventListener('abort', finish);
-      document.removeEventListener('visibilitychange', finish);
+      signal.removeEventListener('abort',finish);
+      document.removeEventListener('visibilitychange',finish);
       resolve();
     }
-    signal.addEventListener('abort', finish, {once:true});
-    document.addEventListener('visibilitychange', finish, {once:true});
+    signal.addEventListener('abort',finish,{once:true});
+    document.addEventListener('visibilitychange',finish,{once:true});
   });
 }
 
 export function mountStage(screen, lifetime) {
-  const stage = screen.querySelector('#model-stage');
-  const panel = screen.querySelector('.model-information');
-  const feedback = screen.querySelector('.model-feedback');
-  const feedbackCopy = feedback.querySelector('.model-feedback-copy');
-  const progress = feedback.querySelector('.model-progress');
-  const progressText = feedback.querySelector('.model-progress-text');
-  const buttons = [...screen.querySelectorAll('[role=tab]')];
-  const appearanceControls = screen.querySelector('.model-appearance');
-  const appearanceButtons = [...screen.querySelectorAll('.model-appearance [data-appearance]')];
-  const resetButton = appearanceControls?.querySelector('[data-reset-model]');
-  const lightButton = appearanceControls?.querySelector('[data-environment-light]');
-  const fields = Object.fromEntries([...panel.querySelectorAll('[data-field]')].map(el => [el.dataset.field, el]));
-  let session, current, viewer, zoom = 1;
-  let appearance = 'default';
-  let environmentLight = lightButton?.getAttribute('aria-pressed') === 'true';
-  function showFeedback(state, message) {
-    feedback.dataset.state = state;
-    feedbackCopy.textContent = message;
-    feedback.hidden = false;
+  const stage=screen.querySelector('#model-stage');
+  const feedback=screen.querySelector('.model-feedback');
+  const feedbackCopy=feedback.querySelector('.model-feedback-copy');
+  const progress=feedback.querySelector('.model-progress');
+  const progressText=feedback.querySelector('.model-progress-text');
+  const buttons=[...screen.querySelectorAll('[role=tab]')];
+  const controls=screen.querySelector('.model-appearance');
+  const appearanceButtons=[...controls.querySelectorAll('[data-appearance]')];
+  const scaleButton=controls.querySelector('[data-scale-view]');
+  const summary=screen.querySelector('.scale-summary');
+  const source=screen.querySelector('[data-scale-source]');
+  const guide=screen.querySelector('.gesture-guide');
+  const guideButton=screen.querySelector('[data-gesture-help]');
+  const events={signal:lifetime};
+  let session,current,viewer,zoom=1,appearance='default',scaleView=false;
+  let guideTimer,guideTimeout,introShown=false;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const phase=screen.querySelector('[data-measure-phase]'),clock=screen.querySelector('[data-measure-time]');
+  const dimensionFields = summary.querySelectorAll('[data-dimension]');
+  let measurementFrame=0;
+  function stopMeasurement(){cancelAnimationFrame(measurementFrame);measurementFrame=0;}
+  function startMeasurement() {
+    stopMeasurement();
+    const start = performance.now();
+    function tick(now) {
+      if (lifetime.aborted || !scaleView || !viewer) return;
+      const elapsed = reduced.matches ? measurementDuration
+        : Math.min(measurementDuration, Math.max(0, now - start));
+      const measurement = measurementAt(viewer.dimensions, elapsed);
+      viewer.updateMeasurement(measurement);
+      for (const field of dimensionFields) {
+        const value = measurement.values[field.dataset.dimension];
+        if (field.textContent !== value) field.textContent = value;
+      }
+      clock.textContent = String(Math.floor(elapsed)).padStart(4, '0');
+      if (screen.dataset.measureState !== measurement.phase) {
+        screen.dataset.measureState = measurement.phase;
+        phase.textContent = {
+          axes: 'PROJECTING AXES',
+          crown: 'LOCATING CROWN',
+          scanning: 'MEASURING HEIGHT',
+          ready: 'DIMENSIONS READY'
+        }[measurement.phase];
+      }
+      summary.style.setProperty('--measure-progress', String(elapsed / measurementDuration));
+      measurementFrame = measurement.complete ? 0 : requestAnimationFrame(tick);
+    }
+    tick(start);
+  }
+  reduced.addEventListener('change',()=>{if(scaleView && reduced.matches)startMeasurement();},events);
+
+  function hideGuide() {
+    guide.hidden=true;
+    guideButton.setAttribute('aria-expanded','false');
+    clearInterval(guideTimer); clearTimeout(guideTimeout);
+  }
+  function showGuide() {
+    if(!viewer)return;
+    hideGuide();guide.hidden=false;
+    guideButton.setAttribute('aria-expanded','true');
+    const steps=[['rotate','Drag to rotate','One finger or left mouse button'],
+      ['pinch','Pinch to zoom','Two fingers or scroll'],
+      ['pan','Drag with two fingers','Move the rotation centre']];
+    let index=0;
+    const paint=() => {
+      const [key,title,copy]=steps[index];guide.dataset.gesture=key;
+      guide.querySelector('[data-gesture-title]').textContent=title;
+      guide.querySelector('[data-gesture-copy]').textContent=copy;
+      guide.querySelectorAll('.gesture-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index));
+    };
+    paint(); guideTimer=setInterval(()=>{index=(index+1)%steps.length;paint();},1500);
+    guideTimeout=setTimeout(hideGuide,4900);
+  }
+  function updateScaleUI(enabled) {
+    stopMeasurement();scaleView=enabled;
+    if(!enabled){delete screen.dataset.measureState;summary.style.removeProperty('--measure-progress');}
+    scaleButton.setAttribute('aria-pressed',String(enabled));
+    summary.hidden=!enabled;
+    screen.classList.toggle('is-scale-view',enabled);
+    if(enabled){
+      source.textContent=viewer.scaleSource;
+      startMeasurement();
+    }
+  }
+  function reset() {
+    if(!viewer)return;
+    hideGuide();appearance='default';
+    appearanceButtons.forEach(b=>b.setAttribute('aria-pressed','false'));
+    viewer.setAppearance?.('default');
+    viewer.setScaleView(false);updateScaleUI(false);viewer.reset();
   }
   function setProgress(percent) {
-    if (progress.value !== percent) progress.value = percent;
-    const label = percent + '%';
-    if (progressText.textContent !== label) progressText.textContent = label;
+    progress.value=percent;progressText.textContent=percent+'%';
   }
-  lifetime.addEventListener('abort', () => session?.abort(), {once:true});
-
   async function select(index) {
-    if (current === index && !session?.signal.aborted) return;
-    current = index;
-    session?.abort();
-    viewer = null;
-    session = new AbortController();
-    const {signal} = session;
-    const mode = modes[index];
-    const isSplat = mode.key === 'ply';
-    if (appearanceControls) {
-      appearanceControls.hidden = isSplat;
-      appearanceControls.disabled = true;
-    }
-    buttons.forEach((btn, i) => {
-      btn.classList.toggle('active', i === index);
-      btn.setAttribute('aria-selected', String(i === index));
-      btn.tabIndex = i === index ? 0 : -1;
+    if(current===index&&!session?.signal.aborted)return;
+    current=index;session?.abort();viewer=null;hideGuide();
+    updateScaleUI(false);session=new AbortController();
+    const {signal}=session;
+    const tab=buttons[index];
+    const modelKey=tab.dataset.modelKey;
+    const modelLabel=tab.querySelector('.model-tab-label').textContent;
+    const isSplat=modelKey==='ply';
+    controls.disabled=true;appearance='default';
+    appearanceButtons.forEach(b=>{b.disabled=isSplat;b.setAttribute('aria-pressed','false');});
+    buttons.forEach((btn,i)=>{
+      btn.classList.toggle('active',i===index);btn.setAttribute('aria-selected',String(i===index));btn.tabIndex=i===index?0:-1;
     });
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', mode.name);
-    stage.replaceChildren(canvas);
-    for (const field of Object.values(fields)) field.textContent = '—';
-    showFeedback('loading', 'Loading model…');
-    setProgress(0);
-    stage.setAttribute('aria-busy','true');
-    zoom = 1;
-    let frames = 0;
-    const reportFrame = value => {
-      if (signal.aborted) return;
-      zoom = value;
-      frames++;
-    };
-    const onProgress = (loaded, total) => {
-      if (!signal.aborted) setProgress(Math.min(99, Math.floor(loaded / total * 100)));
-    };
+    stage.setAttribute('aria-labelledby',tab.id);
+    const canvas=document.createElement('canvas');
+    canvas.setAttribute('aria-label','Interactive model: '+modelLabel);
+    stage.replaceChildren(canvas);delete stage.dataset.model;delete stage.dataset.dimensions;delete stage.dataset.scaleSource;
+    feedback.dataset.state='loading';feedbackCopy.textContent='Loading model…';feedback.hidden=false;
+    setProgress(0);stage.setAttribute('aria-busy','true');zoom=1;
     try {
-      const lib = isSplat ? await import('./splat.js?v=9') : await import('./mesh.js?v=9');
+      const lib=await import(isSplat?'./splat.js?v=34-depth':'./mesh.js?v=34-depth-framing');
       signal.throwIfAborted();
-      const result = isSplat
-        ? await lib.openSplat(canvas,signal,reportFrame,onProgress)
-        : await lib.openMesh(canvas,mode.key,signal,reportFrame,{appearance, environmentLight, onProgress});
-      signal.throwIfAborted();
-      setProgress(100);
-      await paintCompletion(signal);
-      signal.throwIfAborted();
-      if (!isSplat && appearanceControls) {
-        appearanceControls.disabled = false;
-      }
-      viewer = result;
-      fields.asset.textContent = result.file;
-      fields.vertices.textContent = result.vertices.toLocaleString('en-US');
-      fields.faces.textContent = result.faces.toLocaleString('en-US');
-      fields.fov.textContent = String(Math.round(result.fov));
-      feedback.hidden = true;
-      stage.setAttribute('aria-busy','false');
-      frames = 0;
-      let sampledAt = performance.now();
-      const fpsTimer = setInterval(() => {
-        const now = performance.now();
-        const fps = (frames * 1000 / (now - sampledAt)).toFixed(1);
-        if (fields.fps.textContent !== fps) fields.fps.textContent = fps;
-        sampledAt = now;
-        frames = 0;
-      }, 500);
-      signal.addEventListener('abort', () => clearInterval(fpsTimer), {once:true});
-    } catch (err) {
-      if (signal.aborted) return;
-      session.abort();
-      stage.replaceChildren();
-      stage.setAttribute('aria-busy','false');
-      showFeedback('error', 'Could not load 3D. Tap the active tab to retry.');
-      console.error('Model load failed', err);
+      const onProgress=(loaded,total)=>{if(!signal.aborted)setProgress(Math.min(99,Math.floor(loaded/total*100)));};
+      const onRender=value=>{if(!signal.aborted)zoom=value;};
+      const result=isSplat?await lib.openSplat(canvas,signal,onRender,onProgress):
+        await lib.openMesh(canvas,modelKey,signal,onRender,{appearance,onProgress});
+      signal.throwIfAborted();setProgress(100);await paintCompletion(signal);signal.throwIfAborted();
+      viewer=result;controls.disabled=false;
+      // Stable, non-sensitive DOM diagnostics also make local model-unit checks inspectable.
+      stage.dataset.dimensions=JSON.stringify(result.dimensions);
+      stage.dataset.scaleSource=result.scaleSource;
+      stage.dataset.model=modelKey;
+      stage.setAttribute('aria-busy','false');feedback.hidden=true;
+      if(!introShown){introShown=true;showGuide();}
+    }catch(err) {
+      if(signal.aborted)return;
+      session.abort();stage.replaceChildren();stage.setAttribute('aria-busy','false');
+      feedback.dataset.state='error';feedbackCopy.textContent='Could not load 3D. Select the active tab to retry.';feedback.hidden=false;
+      console.error('Model load failed',err);
     }
   }
-  const events = {signal:lifetime};
-  function setEnvironmentLight(enabled) {
-    if (enabled === environmentLight || !viewer?.setEnvironmentLight) return;
-    viewer.setEnvironmentLight(enabled);
-    environmentLight = enabled;
-    lightButton?.setAttribute('aria-pressed', String(enabled));
-  }
-  function setAppearance(next) {
-    if (!viewer?.setAppearance || next === appearance) return;
-    viewer.setAppearance(next);
-    appearance = next;
-    for (const button of appearanceButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.appearance === next));
-    }
-  }
-  resetButton?.addEventListener('click', () => {
-    if (!viewer) return;
-    setEnvironmentLight(false);
-    setAppearance('default');
-    viewer.reset();
-  }, events);
-  for (const button of appearanceButtons) {
-    button.addEventListener('click', () => setAppearance(button.dataset.appearance), events);
-  }
-  lightButton?.addEventListener('click', () => setEnvironmentLight(!environmentLight), events);
-  buttons.forEach((btn, i) => {
-    btn.addEventListener('click', () => {
-      if (viewer && current === i) viewer.reset();
-      else select(i);
-    }, events);
-    btn.addEventListener('keydown', e => {
-      const next = {ArrowRight:(i + 1) % 3, ArrowLeft:(i + 2) % 3, Home:0, End:2}[e.key];
-      if (next !== undefined) { e.preventDefault(); buttons[next].focus(); select(next); }
-    }, events);
+  lifetime.addEventListener('abort',()=>{session?.abort();hideGuide();stopMeasurement();},{once:true});
+  controls.querySelector('[data-reset-model]').addEventListener('click',reset,events);
+  scaleButton.addEventListener('click',()=>{
+    if(!viewer)return;hideGuide();const next=!scaleView;
+    viewer.setScaleView(next);updateScaleUI(next);
+  },events);
+  for(const button of appearanceButtons)button.addEventListener('click',()=>{
+    if(!viewer?.setAppearance)return;
+    appearance=appearance===button.dataset.appearance?'default':button.dataset.appearance;
+    viewer.setAppearance(appearance);
+    appearanceButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.appearance===appearance)));
+  },events);
+  buttons.forEach((btn,i)=>{
+    btn.addEventListener('click',()=>{if(viewer&&current===i)reset();else select(i);},events);
+    btn.addEventListener('keydown',e=>{
+      const next={ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];
+      if(next!==undefined){e.preventDefault();buttons[next].focus();select(next);}
+    },events);
   });
-  const toggleZoom = () => viewer?.zoom(zoom > 1.1 ? 1 : 1.45);
-  stage.addEventListener('dblclick', e => { if (!e.sourceCapabilities?.firesTouchEvents) toggleZoom(); }, events);
-  // Count only completed stationary single-finger taps, never a pinch or drag.
-  const fingers = new Set();
-  let tap, previous;
-  stage.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse') return;
-    fingers.add(e.pointerId);
-    if (fingers.size > 1) { tap = previous = null; return; }
-    tap = {x:e.clientX, y:e.clientY, t:e.timeStamp};
-  }, events);
-  stage.addEventListener('pointermove', e => {
-    if (tap && Math.hypot(e.clientX-tap.x, e.clientY-tap.y)>10) tap = previous = null;
-  }, events);
-  stage.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); tap = previous = null; }, events);
-  stage.addEventListener('pointerup', e => {
-    if (!fingers.delete(e.pointerId) || !tap) return;
-    if (e.timeStamp - tap.t < 300) {
-      if (previous && tap.t-previous.t < 350 && Math.hypot(tap.x-previous.x,tap.y-previous.y)<25) {
-        toggleZoom(); previous = null;
-      } else previous = tap;
-    }
-    tap = null;
-  }, events);
-  stage.addEventListener('keydown', e => {
-    if (e.key === 'Home') { e.preventDefault(); viewer?.reset(); }
-    else if (['+','=','-'].includes(e.key)) { e.preventDefault(); viewer?.zoom(zoom * (e.key === '-' ? 1/1.15 : 1.15)); }
-  }, events);
+  guideButton.addEventListener('click',()=>guide.hidden?showGuide():hideGuide(),events);
+
+  stage.addEventListener('pointerdown',hideGuide,events);
+  const toggleZoom=()=>viewer?.zoom(zoom>1.1?1:1.45);
+  stage.addEventListener('dblclick',e=>{if(!e.sourceCapabilities?.firesTouchEvents)toggleZoom();},events);
+  const fingers=new Set();let tap,previous;
+  stage.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse')return;
+    fingers.add(e.pointerId);if(fingers.size>1){tap=previous=null;return;}
+    tap={x:e.clientX,y:e.clientY,t:e.timeStamp};
+  },events);
+  stage.addEventListener('pointermove',e=>{
+    if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=previous=null;
+  },events);
+  stage.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);tap=previous=null;},events);
+  stage.addEventListener('pointerup',e=>{
+    if(!fingers.delete(e.pointerId)||!tap)return;
+    if(e.timeStamp-tap.t<300){
+      if(previous&&tap.t-previous.t<350&&Math.hypot(tap.x-previous.x,tap.y-previous.y)<25){toggleZoom();previous=null;}
+      else previous=tap;
+    }tap=null;
+  },events);
+  stage.addEventListener('keydown',e=>{
+    if(e.key==='Home'){e.preventDefault();reset();}
+    else if(['+','=','-'].includes(e.key)){e.preventDefault();viewer?.zoom(zoom*(e.key==='-'?1/1.15:1.15));}
+    else if(e.key.startsWith('Arrow')){e.preventDefault();viewer?.pan?.(e.key);}
+  },events);
   select(0);
 }

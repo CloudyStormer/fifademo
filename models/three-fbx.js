@@ -59057,3 +59057,6 @@ function interceptControlUp( event ) {
 
 
 export { WebGLRenderer, PerspectiveCamera, Scene, HemisphereLight, DirectionalLight, LoadingManager, FBXLoader, OrbitControls, Box3, Vector3, Group, MeshBasicMaterial, MeshPhongMaterial };
+
+// Scene primitives reused by the local inspection stage.
+export { PlaneGeometry, Mesh, Texture, Line, LineBasicMaterial, BufferGeometry, Float32BufferAttribute, PCFSoftShadowMap, DoubleSide, ShaderMaterial };

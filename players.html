@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf2e8">
+  <meta name="description" content="Browse football player cards by country and open the 3D model viewer.">
+  <title>Player Gallery</title>
+  <link rel="stylesheet" href="styles.css?v=34-depth">
+  <link rel="stylesheet" href="gallery.css?v=35-player-gallery">
+</head>
+<body class="gallery-page" data-gallery-view="list">
+  <main class="gallery" id="gallery-list" aria-labelledby="gallery-title">
+    <header class="gallery-heading">
+      <span class="gallery-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <h1 id="gallery-title">Player Gallery</h1>
+    </header>
+    <div class="gallery-filter">
+      <label for="gallery-country">Country</label>
+      <span class="gallery-select"><select id="gallery-country"></select></span>
+      <output for="gallery-country" aria-live="polite" data-player-count></output>
+    </div>
+    <ul class="gallery-grid" id="gallery-grid"></ul>
+    <footer class="gallery-footer">
+      <details>
+        <summary>Photo credits</summary>
+        <ul id="gallery-credits"></ul>
+      </details>
+    </footer>
+  </main>
+  <main class="phone gallery-model" id="gallery-model" aria-label="3D player model" hidden>
+    <div class="app" id="gallery-model-content"></div>
+  </main>
+  <template id="gallery-card-template">
+    <li>
+      <a class="gallery-card">
+        <div class="gallery-card-art">
+          <div class="gallery-photo"><img alt=""></div>
+          <span class="gallery-position" aria-hidden="true"></span>
+          <span class="gallery-flag" aria-hidden="true"><img alt=""><b></b></span>
+        </div>
+        <div class="gallery-card-info">
+          <div><strong></strong><small></small></div>
+          <span class="gallery-card-arrow" aria-hidden="true">↗</span>
+        </div>
+      </a>
+    </li>
+  </template>
+  <script src="flags.js?v=10"></script>
+  <script src="roster.js"></script>
+  <script src="models/view.js?v=35-player-gallery"></script>
+  <script type="module" src="gallery.js?v=35-player-gallery"></script>
+</body>
+</html>
