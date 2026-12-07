@@ -1,5 +1,7 @@
 const countries = {
   ar: { name: 'Argentina', code: 'ARG' },
+  br: { name: 'Brazil', code: 'BRA' },
+  pt: { name: 'Portugal', code: 'POR' },
   fr: { name: 'France', code: 'FRA' },
   es: { name: 'Spain', code: 'ESP' },
   de: { name: 'Germany', code: 'GER' }
@@ -7,56 +9,31 @@ const countries = {
 const roles = {
   GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward'
 };
-const rosterRoles = { goalkeepers: 'GK', defenders: 'DEF', midfielders: 'MID', attackers: 'FWD' };
-const rosterNames = {
-  '1:19842': ['juan-musso', 'Juan Musso'],
-  '1:19847': ['geronimo-rulli', 'Gerónimo Rulli'],
-  '1:19852': ['emiliano-martinez', 'Emiliano Martínez'],
-  '1:19897': ['marcos-senesi', 'Marcos Senesi'],
-  '1:19898': ['nicolas-tagliafico', 'Nicolás Tagliafico'],
-  '1:19899': ['gonzalo-montiel', 'Gonzalo Montiel'],
-  '1:20029': ['julian-alvarez', 'Julián Álvarez'],
-  '1:20030': ['lionel-messi', 'Lionel Messi'],
-  '1:20031': ['thiago-almada', 'Thiago Almada', 'MID'],
-  '1:20110': ['giuliano-simeone', 'Giuliano Simeone'],
-  '1:20111': ['nico-paz', 'Nico Paz', 'MID'],
-  '1:20112': ['jose-manuel-lopez', 'José Manuel López']
-};
-const argentina = window.ROSTER.flatMap(group => group.players.map(record => {
-  const [id, name, role = rosterRoles[group.id]] = rosterNames[record.id] || [record.id.replace(':', '-'), record.name];
-  const messi = id === 'lionel-messi';
-  return {
-    id, name, role, country: 'ar', crop: record.crop,
-    photo: messi ? 'assets/player-messi-portrait.png' : record.localAsset,
-    photoStyle: messi ? 'cutout' : record.crop ? 'crop' : 'studio'
-  };
-}));
-
-const commonsPhotos = [
-  ['kylian-mbappe', 'Kylian Mbappé', 'fr', 'FWD', 'mbappe',
-    'Kylian_Mbappe_France_v_Senegal_16_June_2026-391_(cropped_3).jpg'],
-  ['aurelien-tchouameni', 'Aurélien Tchouaméni', 'fr', 'MID', 'tchouameni',
-    'Aurelien_Tchouameni_France_v_Senegal_16_June_2026-447_(cropped).jpg'],
-  ['lamine-yamal', 'Lamine Yamal', 'es', 'FWD', 'yamal',
-    'Lamine_Yamal_France_v_Spain_7.24.26-142_(cropped).jpg'],
-  ['pedri', 'Pedri', 'es', 'MID', 'pedri', 'Pedri_(cropped).jpg'],
-  ['jamal-musiala', 'Jamal Musiala', 'de', 'MID', 'musiala',
-    'Jamal_Musiala_Ecuador_v_Germany_25_June_2026-174_(cropped).jpg'],
-  ['florian-wirtz', 'Florian Wirtz', 'de', 'MID', 'wirtz',
-    'Florian_Wirtz_Ecuador_v_Germany_25_June_2026-181_(cropped).jpg']
-].map(([id, name, country, role, file, commonsFile]) => ({
-  id, name, country, role, photo: `assets/gallery/${file}.jpg`, photoStyle: 'photo',
-  source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(commonsFile)}`,
-  author: id === 'pedri' ? 'Biso' : 'Bryan Berlin / WikiPortraits',
-  license: id === 'pedri' ? 'BY' : 'BY-SA'
-}));
-
-const featured = ['lionel-messi', 'kylian-mbappe', 'lamine-yamal', 'jamal-musiala'];
-const roster = [...argentina, ...commonsPhotos];
 const players = [
-  ...featured.map(id => roster.find(player => player.id === id)).filter(Boolean),
-  ...roster.filter(player => !featured.includes(player.id))
-];
+  ["lionel-messi", "Lionel Messi", "ar", "FWD", "Leo_Messi_Argentina_v_Egypt_7_July_2026-1.jpg"],
+  ["cristiano-ronaldo", "Cristiano Ronaldo", "pt", "FWD", "Cristiano_Ronaldo_2018.jpg", "Anna Nessi", "3.0"],
+  ["neymar", "Neymar", "br", "FWD", "Bra-Cos_(21(cropped).jpg", "Kirill Venediktov", "3.0"],
+  ["lamine-yamal", "Lamine Yamal", "es", "FWD", "Lamine_Yamal_France_v_Spain_7.24.26-142_(cropped).jpg"],
+  ["jamal-musiala", "Jamal Musiala", "de", "MID", "Jamal_Musiala_Ecuador_v_Germany_25_June_2026-174_(cropped).jpg"],
+  ["aurelien-tchouameni", "Aurélien Tchouaméni", "fr", "MID", "Aurelien_Tchouameni_France_v_Senegal_16_June_2026-447_(cropped).jpg"],
+  ["pedri", "Pedri", "es", "MID", "Pedri_Argentina_v_Spain_19_July_2026-197_(cropped).jpg"],
+  ["florian-wirtz", "Florian Wirtz", "de", "MID", "Florian_Wirtz_Ecuador_v_Germany_25_June_2026-181_(cropped).jpg"],
+  ["juan-musso", "Juan Musso", "ar", "GK", "Juan_Musso_Argentina_v_Spain_19_July_2026-261.jpg"],
+  ["geronimo-rulli", "Gerónimo Rulli", "ar", "GK", "Geronimo_Rulli_Argentina_v_Spain_19_July_2026-055.jpg"],
+  ["emiliano-martinez", "Emiliano Martínez", "ar", "GK", "Emiliano_Martinez_Argentina_v_Spain_19_July_2026-269.jpg"],
+  ["marcos-senesi", "Marcos Senesi", "ar", "DEF", "Marcos_Senesi_Argentina_v_Spain_19_July_2026-266.jpg"],
+  ["nicolas-tagliafico", "Nicolás Tagliafico", "ar", "DEF", "Nicolas_Tagliafico_Argentina_v_Spain_19_July_2026-165.jpg"],
+  ["gonzalo-montiel", "Gonzalo Montiel", "ar", "DEF", "Gonzalo_Montiel_Argentina_v_Spain_19_July_2026-265.jpg"],
+  ["julian-alvarez", "Julián Álvarez", "ar", "FWD", "Julian_Alvarez_Argentina_v_Spain_19_July_2026-052_(cropped).jpg"],
+  ["thiago-almada", "Thiago Almada", "ar", "MID", "Thiago_Almada_Argentina_v_Egypt_7_July_2026-045.jpg"],
+  ["giuliano-simeone", "Giuliano Simeone", "ar", "FWD", "Giuliano_Simeone_Argentina_v_Spain_19_July_2026-268.jpg"],
+  ["nico-paz", "Nico Paz", "ar", "MID", "Nico_Paz_Argentina_v_Spain_19_July_2026-057.jpg"],
+  ["jose-manuel-lopez", "José Manuel López", "ar", "FWD", "Jose_Manuel_Lopez_Argentina_v_Spain_19_July_2026-272.jpg"]
+].map(([id, name, country, role, file, author = 'Bryan Berlin', licenseVersion = '4.0']) => ({
+  id, name, country, role, author, licenseVersion,
+  photo: `assets/gallery/headshots/${id}.jpg`,
+  source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`
+}));
 const playersById = new Map(players.map(player => [player.id, player]));
 
 const listing = document.querySelector('#gallery-list');
@@ -85,16 +62,9 @@ function createCard(player, index) {
   card.dataset.country = player.country;
   card.setAttribute('aria-label', `${player.name}, ${country.name}, ${roles[player.role] || 'Player'}. Open 3D viewer`);
   art.dataset.code = country.code;
-  art.dataset.photo = player.photoStyle;
   photo.src = player.photo;
   photo.decoding = 'async';
   photo.loading = index < 4 ? 'eager' : 'lazy';
-  if (player.crop) {
-    const { widthPercent, heightPercent, leftPercent, topPercent } = player.crop;
-    Object.assign(photo.style, {
-      width: widthPercent + '%', height: heightPercent + '%', left: leftPercent + '%', top: topPercent + '%'
-    });
-  }
   card.querySelector('.gallery-position').textContent = player.role || 'PLAYER';
   card.querySelector('.gallery-flag img').src = window.FLAG_ASSETS[player.country];
   card.querySelector('.gallery-flag b').textContent = country.code;
@@ -116,7 +86,7 @@ function filterPlayers() {
 
 function renderCredits() {
   const credits = document.querySelector('#gallery-credits');
-  for (const player of commonsPhotos) {
+  for (const player of players) {
     const row = document.createElement('li');
     const photo = document.createElement('a');
     photo.href = player.source;
@@ -124,11 +94,11 @@ function renderCredits() {
     photo.target = '_blank';
     photo.rel = 'noopener noreferrer';
     const license = document.createElement('a');
-    license.href = `https://creativecommons.org/licenses/${player.license.toLowerCase()}/4.0/`;
-    license.textContent = 'CC ' + player.license + ' 4.0';
+    license.href = `https://creativecommons.org/licenses/by-sa/${player.licenseVersion}/`;
+    license.textContent = 'CC BY-SA ' + player.licenseVersion;
     license.target = '_blank';
     license.rel = 'noopener noreferrer';
-    row.append(photo, ` · ${player.author} · `, license, ' · Resized for this gallery');
+    row.append(photo, ` · ${player.author} · `, license, ' · Cropped for this gallery');
     credits.append(row);
   }
 }

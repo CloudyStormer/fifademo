@@ -4,6 +4,7 @@ window.FLAG_ASSETS = {
   at: 'assets/flags/at.png',
   ba: 'assets/flags/ba.png',
   be: 'assets/flags/be.png',
+  br: 'assets/flags/br.svg',
   ch: 'assets/flags/ch.png',
   cz: 'assets/flags/cz.png',
   de: 'assets/flags/de.png',
