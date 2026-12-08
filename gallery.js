@@ -46,9 +46,11 @@ const template = document.querySelector('#gallery-card-template');
 const galleryTitle = document.title;
 const cards = new Map();
 let activePlayer, viewer, listScroll = 0;
+let canReturnToGallery = false;
 
 const listURL = new URL(location.href);
 listURL.hash = '';
+listURL.searchParams.delete('poster');
 history.scrollRestoration = 'manual';
 
 function createCard(player, index) {
@@ -57,7 +59,7 @@ function createCard(player, index) {
   const country = countries[player.country];
   const art = card.querySelector('.gallery-card-art');
   const photo = card.querySelector('.gallery-photo img');
-  card.href = '#player/' + player.id;
+  card.href = '#card/' + player.id;
   card.dataset.player = player.id;
   card.dataset.country = player.country;
   card.setAttribute('aria-label', `${player.name}, ${country.name}, ${roles[player.role] || 'Player'}. Open 3D viewer`);
@@ -103,21 +105,27 @@ function renderCredits() {
   }
 }
 
-function playerFromURL() {
-  const match = location.hash.match(/^#player\/([a-z0-9-]+)$/);
-  return match ? playersById.get(match[1]) : undefined;
+function playerRoute() {
+  const posterId = new URLSearchParams(location.search).get('poster');
+  const match = location.hash.match(/^#(card|player)\/([a-z0-9-]+)$/);
+  return {
+    player: playersById.get(posterId || match?.[2]),
+    // Only an in-gallery card click can offer return navigation. Old #player links are posters.
+    fromGallery: !posterId && match?.[1] === 'card' && history.state?.gallery === 'player'
+  };
 }
 
-function showPlayer(player) {
+function showPlayer(player, fromGallery) {
   if (!activePlayer) listScroll = window.scrollY;
   viewer?.abort();
   viewer = new AbortController();
   activePlayer = player;
+  canReturnToGallery = fromGallery;
   listing.hidden = true;
   model.hidden = false;
   document.body.dataset.galleryView = 'model';
   document.title = player.name + ' · ' + galleryTitle;
-  const backButton = history.state?.gallery === 'player' ? `
+  const backButton = fromGallery ? `
     <button type="button" class="circle-button left" data-gallery-back aria-label="Back to player gallery">
       <img src="assets/model-back.svg" width="18" height="18" alt="">
     </button>` : '';
@@ -141,6 +149,7 @@ function showListing() {
     modelContent.replaceChildren();
   }
   activePlayer = undefined;
+  canReturnToGallery = false;
   model.hidden = true;
   if (!cards.size) {
     grid.replaceChildren(...players.map(createCard));
@@ -158,17 +167,17 @@ function showListing() {
 }
 
 function renderRoute() {
-  const player = playerFromURL();
+  const { player, fromGallery } = playerRoute();
   if (player) {
-    if (player !== activePlayer) showPlayer(player);
+    if (player !== activePlayer || fromGallery !== canReturnToGallery) showPlayer(player, fromGallery);
   } else {
-    if (location.hash) history.replaceState({ gallery: 'list' }, '', listURL);
+    if (location.href !== listURL.href) history.replaceState({ gallery: 'list' }, '', listURL);
     showListing();
   }
 }
 
 function backToGallery() {
-  if (history.state?.gallery === 'player') history.back();
+  if (canReturnToGallery) history.back();
 }
 
 select.append(new Option('All countries', ''));

@@ -337,6 +337,8 @@ function posterLinkCode(playerId) {
   // A photo saved from a desktop loopback preview must still open on another phone.
   const target = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
     ? new URL('https://cloudystormer.github.io/fifademo/players.html') : url;
+  // Keep the player in the document URL for scanners that drop the fragment.
+  target.searchParams.set('poster', playerId);
   target.hash = 'player/' + playerId;
   return encode(target.href, { ecc: 'Q', border: 4 }).data;
 }

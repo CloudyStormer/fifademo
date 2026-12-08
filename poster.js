@@ -1,4 +1,4 @@
-import { mountPosterArtwork, radarPoint } from './poster-art.js?v=42-poster-qr';
+import { mountPosterArtwork, radarPoint } from './poster-art.js?v=43-standalone';
 import { openPlayerModel } from './models/stage.js?v=38-selection';
 
 import {throwIfAborted} from './models/loading.js?v=37-mobile-fixes';
