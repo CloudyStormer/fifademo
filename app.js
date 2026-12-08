@@ -241,7 +241,7 @@
     const {signal} = viewerSession;
     const screen = app.firstElementChild;
     const modelView = history.state?.modelView;
-    import('./poster.js?v=43-standalone').then(({mountPlayerPoster}) => {
+    import('./poster.js?v=44-poster-link').then(({mountPlayerPoster}) => {
       if (!signal.aborted) mountPlayerPoster(screen, signal, modelView);
     }).catch(() => {
       if (!signal.aborted) screen.querySelector('.poster-content').textContent = 'Could not open the player poster. Reload to retry.';

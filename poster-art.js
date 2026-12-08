@@ -339,7 +339,6 @@ function posterLinkCode(playerId) {
     ? new URL('https://cloudystormer.github.io/fifademo/players.html') : url;
   // Keep the player in the document URL for scanners that drop the fragment.
   target.searchParams.set('poster', playerId);
-  target.hash = 'player/' + playerId;
   return encode(target.href, { ecc: 'Q', border: 4 }).data;
 }
 
@@ -449,7 +448,7 @@ export function mountPosterArtwork(screen, facts, signal) {
 
   function capture() {
     const frame = document.createElement('canvas');
-    const footerHeight = clamp(layout.width * .28, 100, 124);
+    const footerHeight = clamp(layout.width * .28, 114, 124);
     const exportLayout = { ...layout, height: layout.height + footerHeight };
     const outputScale = Math.min(3, 4096 / (Math.max(layout.width, exportLayout.height) * layout.scale));
     const context = sizeCanvas(frame, exportLayout, outputScale);
