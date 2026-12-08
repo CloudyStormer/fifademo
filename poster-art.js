@@ -1,3 +1,5 @@
+import { encode } from './vendor/uqr.js';
+
 const palette = {
   white: '#eff8ff',
   muted: '#b2d1e2',
@@ -330,6 +332,41 @@ function drawInk(context, layout, { clubs, goals, axes, scores, scoring, modelLa
   context.shadowBlur = 0;
 }
 
+function posterLinkCode(playerId) {
+  const url = new URL('players.html', document.baseURI);
+  // A photo saved from a desktop loopback preview must still open on another phone.
+  const target = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    ? new URL('https://cloudystormer.github.io/fifademo/players.html') : url;
+  target.hash = 'player/' + playerId;
+  return encode(target.href, { ecc: 'Q', border: 4 }).data;
+}
+
+function drawScanFooter(context, layout, footerHeight, code) {
+  const { width, height, edge } = layout;
+  context.fillStyle = '#020711';
+  context.fillRect(0, height, width, footerHeight);
+  line(context, edge, height, width - edge, height, palette.rule);
+
+  // Paint whole modules in output pixels so the exported quiet zone and edges stay crisp.
+  const { a: sx, d: sy } = context.getTransform();
+  const moduleSize = Math.max(1, Math.floor((footerHeight - 18) * sy / code.length));
+  const size = moduleSize * code.length;
+  const x = Math.round(edge * sx);
+  const y = Math.round((height + footerHeight / 2) * sy - size / 2);
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.fillStyle = '#fff';
+  context.fillRect(x, y, size, size);
+  context.fillStyle = '#08121d';
+  code.forEach((row, r) => row.forEach((on, c) => {
+    if (on) context.fillRect(x + c * moduleSize, y + r * moduleSize, moduleSize, moduleSize);
+  }));
+  context.restore();
+  type(context, 'Scan to view in 3D', (x + size) / sx + 12, height + footerHeight / 2 + 5, {
+    size: 16, face: displayFace, color: palette.ice, weight: 700
+  });
+}
+
 export function mountPosterArtwork(screen, facts, signal) {
   const art = screen.querySelector('.poster-art');
   const nav = screen.querySelector('.poster-nav');
@@ -339,6 +376,7 @@ export function mountPosterArtwork(screen, facts, signal) {
   const radar = art.querySelector('[data-open-poster-panel="radar"]');
   const honours = art.querySelector('[data-open-poster-panel="record"]');
   const backdrop = document.createElement('canvas');
+  const scanCode = posterLinkCode(facts.playerId);
   const stadium = new Image();
   const flag = new Image();
   stadium.src = new URL('./assets/poster-night-stadium.jpg', import.meta.url);
@@ -409,12 +447,15 @@ export function mountPosterArtwork(screen, facts, signal) {
 
   function capture() {
     const frame = document.createElement('canvas');
-    const outputScale = Math.min(3, 4096 / (Math.max(layout.width, layout.height) * layout.scale));
-    const context = sizeCanvas(frame, layout, outputScale);
+    const footerHeight = clamp(layout.width * .28, 100, 124);
+    const exportLayout = { ...layout, height: layout.height + footerHeight };
+    const outputScale = Math.min(3, 4096 / (Math.max(layout.width, exportLayout.height) * layout.scale));
+    const context = sizeCanvas(frame, exportLayout, outputScale);
     context.drawImage(arena, 0, 0, layout.width, layout.height);
     context.drawImage(actor, 0, 0, layout.width, layout.height);
     // Keep the visible light phase and pose while composing sharper text for the PNG.
     drawInk(context, layout, facts, flag);
+    drawScanFooter(context, layout, footerHeight, scanCode);
     return new Promise((resolve, reject) => frame.toBlob(blob => {
       if (blob) resolve(blob);
       else reject(new Error('Could not export the poster as PNG'));

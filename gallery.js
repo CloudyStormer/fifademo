@@ -117,18 +117,21 @@ function showPlayer(player) {
   model.hidden = false;
   document.body.dataset.galleryView = 'model';
   document.title = player.name + ' · ' + galleryTitle;
-  window.mountDemoModel(modelContent, `<header class="nav gallery-model-header">
+  const backButton = history.state?.gallery === 'player' ? `
     <button type="button" class="circle-button left" data-gallery-back aria-label="Back to player gallery">
       <img src="assets/model-back.svg" width="18" height="18" alt="">
-    </button>
-    <div class="gallery-model-title"><h1></h1>
+    </button>` : '';
+  window.mountDemoModel(modelContent, `<header class="nav gallery-model-header">
+    ${backButton}
+    <div class="gallery-model-title"><h1 tabindex="-1"></h1>
       <p class="gallery-model-country"><img width="14" height="10" alt=""><span></span></p>
     </div>
   </header>`, viewer.signal);
   modelContent.querySelector('h1').textContent = player.name;
   modelContent.querySelector('.gallery-model-country img').src = window.FLAG_ASSETS[player.country];
   modelContent.querySelector('.gallery-model-country span').textContent = countries[player.country].name;
-  modelContent.querySelector('[data-gallery-back]').focus({ preventScroll: true });
+  const initialFocus = modelContent.querySelector('[data-gallery-back]') || modelContent.querySelector('h1');
+  initialFocus.focus({ preventScroll: true });
 }
 
 function showListing() {
@@ -139,6 +142,11 @@ function showListing() {
   }
   activePlayer = undefined;
   model.hidden = true;
+  if (!cards.size) {
+    grid.replaceChildren(...players.map(createCard));
+    renderCredits();
+    filterPlayers();
+  }
   listing.hidden = false;
   document.body.dataset.galleryView = 'list';
   document.title = galleryTitle;
@@ -160,21 +168,13 @@ function renderRoute() {
 }
 
 function backToGallery() {
-  if (history.state?.gallery === 'player') {
-    history.back();
-  } else {
-    history.replaceState({ gallery: 'list' }, '', listURL);
-    renderRoute();
-  }
+  if (history.state?.gallery === 'player') history.back();
 }
 
 select.append(new Option('All countries', ''));
 for (const [key, { name }] of Object.entries(countries)) {
   if (players.some(player => player.country === key)) select.append(new Option(name, key));
 }
-grid.replaceChildren(...players.map(createCard));
-renderCredits();
-filterPlayers();
 select.addEventListener('change', filterPlayers);
 
 grid.addEventListener('click', event => {
@@ -193,10 +193,5 @@ document.addEventListener('keydown', event => {
 window.addEventListener('popstate', renderRoute);
 window.addEventListener('hashchange', renderRoute);
 
-// Seed a list entry for a QR or shared URL that opens a player directly.
-if (playerFromURL() && history.state?.gallery !== 'player') {
-  const detail = location.href;
-  history.replaceState({ gallery: 'list' }, '', listURL);
-  history.pushState({ gallery: 'player' }, '', detail);
-}
+// Only a card click creates a list-to-player history entry. Shared links open standalone.
 renderRoute();

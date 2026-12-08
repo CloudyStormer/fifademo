@@ -1,4 +1,4 @@
-import { mountPosterArtwork, radarPoint } from './poster-art.js?v=39-poster-action';
+import { mountPosterArtwork, radarPoint } from './poster-art.js?v=42-poster-qr';
 import { openPlayerModel } from './models/stage.js?v=38-selection';
 
 import {throwIfAborted} from './models/loading.js?v=37-mobile-fixes';
@@ -171,7 +171,7 @@ function posterMarkup(modelLabel) {
       <button type="button" class="poster-panel-close" data-close-capture aria-label="Close preview">×</button>
     </header>
     <button type="button" class="poster-shot-preview" data-zoom-capture aria-label="View poster full screen">
-      <img alt="Captured Lionel Messi poster">
+      <img alt="Captured Lionel Messi poster with a QR code linking to his 3D model">
       <span aria-hidden="true">Full screen <b>⤢</b></span>
     </button>
     <footer class="poster-shot-actions">
@@ -256,7 +256,8 @@ export function mountPlayerPoster(screen, signal, modelView = {}) {
   screen.querySelector('.poster-content').innerHTML = posterMarkup(modelLabel);
   const events = { signal };
   const artwork = mountPosterArtwork(screen, {
-    clubs, goals, axes, scoring, modelLabel, scores: comparisons.find(profile => profile.id === 'player').scores
+    playerId: 'lionel-messi', clubs, goals, axes, scoring, modelLabel,
+    scores: comparisons.find(profile => profile.id === 'player').scores
   }, signal);
   const capture = mountCapture(screen, artwork, signal);
   for (const button of screen.querySelectorAll('[data-open-poster-panel]')) {
