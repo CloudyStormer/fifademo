@@ -161,7 +161,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
         <button type="button" class="pitch-fullscreen" data-fullscreen-toggle aria-label="Enter fullscreen" title="Enter fullscreen">${icon('expand')}</button>
       </div>
       <div class="pitch-controls">
-        <div class="pitch-rosters" data-rosters role="group" aria-label="Choose a player to follow" hidden>
+        <div class="pitch-rosters" id="pitch-phone-players" data-rosters role="group" aria-label="Choose a player to follow" hidden>
           <div class="pitch-team pitch-team-arg"><b aria-hidden="true">ARG</b><div data-team-roster="fra" role="group" aria-label="Argentina shirt numbers"></div></div>
           <div class="pitch-team pitch-team-esp"><b aria-hidden="true">ESP</b><div data-team-roster="mor" role="group" aria-label="Spain shirt numbers"></div></div>
         </div>
@@ -170,14 +170,21 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
           <div class="pitch-track"><div class="pitch-ticks" aria-hidden="true"></div><input type="range" min="0" max="10" step="0.01" value="0" data-field-scrub aria-label="Replay timeline"></div>
           <output class="pitch-time" aria-label="Replay time" data-time>0:00.0 <span>/ 0:10.0</span></output>
         </div>
-        <div class="pitch-switches">
-          <button type="button" class="pitch-switch" role="switch" aria-checked="true" aria-label="Smooth camera transitions" data-smooth><span class="pitch-toggle" aria-hidden="true"></span>Smooth</button>
-          <button type="button" class="pitch-switch" role="switch" aria-checked="false" data-lock><span class="pitch-toggle" aria-hidden="true"></span><span data-lock-icon aria-hidden="true"></span><span data-lock-label>Lock player</span></button>
+        <div class="pitch-phone-tools" role="group" aria-label="Replay tools">
+          <button type="button" data-phone-tool="cameras" aria-controls="pitch-phone-cameras" aria-expanded="false">Cameras</button>
+          <button type="button" data-phone-tool="events" aria-controls="pitch-phone-events" aria-expanded="false">Events</button>
+          <button type="button" data-phone-tool="players" aria-controls="pitch-phone-players" aria-expanded="false" hidden>Players</button>
         </div>
-        <h3 class="replay-section-title">CAMERA ANGLES</h3>
-        <div class="pitch-cameras replay-angles" role="group" aria-label="Camera angles"></div>
+        <div class="pitch-camera-panel" id="pitch-phone-cameras">
+          <div class="pitch-switches">
+            <button type="button" class="pitch-switch" role="switch" aria-checked="true" aria-label="Smooth camera transitions" data-smooth><span class="pitch-toggle" aria-hidden="true"></span>Smooth</button>
+            <button type="button" class="pitch-switch" role="switch" aria-checked="false" data-lock><span class="pitch-toggle" aria-hidden="true"></span><span data-lock-icon aria-hidden="true"></span><span data-lock-label>Lock player</span></button>
+          </div>
+          <h3 class="replay-section-title">CAMERA ANGLES</h3>
+          <div class="pitch-cameras replay-angles" role="group" aria-label="Camera angles"></div>
+        </div>
         <h3 class="replay-section-title">EVENTS</h3>
-        <section class="replay-events">
+        <section class="replay-events" id="pitch-phone-events">
           <h4>First Half</h4>
           <div class="pitch-events-list" role="group" aria-label="Illustrative events from the tracking clip"></div>
         </section>
@@ -193,6 +200,8 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
   const timeLabel = $('[data-time]');
   const playButton = $('[data-play]');
   const rosters = $('[data-rosters]');
+  const phoneTools = [...shell.querySelectorAll('[data-phone-tool]')];
+  const phonePlayers = $('[data-phone-tool="players"]');
   const jerseyButtons = new Map();
   const actorLabelEl = $('[data-actor-label]');
   const lockButton = $('[data-lock]');
@@ -213,10 +222,34 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
   let lockedActor = null, pendingActor = null, pointer = null, resumeAfterDrag = false;
   let reviewElapsed = null, tacticalElapsed = null, reviewSeen = false;
   const exitFullscreen = bindFullscreen(shell, parent, room, fullscreenButton, signal, expanded => {
+    setPhonePanel('');
     closePicker();
     if (currentEvent) revealEvent(eventButtons.get(currentEvent.id));
     onFullscreenChange?.(expanded);
   });
+
+  function setPhonePanel(panel, restoreFocus = false) {
+    const previous = shell.dataset.phonePanel || '';
+    if (panel === previous) return false;
+    if (panel) shell.dataset.phonePanel = panel;
+    else delete shell.dataset.phonePanel;
+    for (const button of phoneTools) {
+      const tool = button.dataset.phoneTool;
+      button.setAttribute('aria-expanded', String(tool === panel));
+      if (restoreFocus && tool === previous && button.getClientRects().length) button.focus({preventScroll:true});
+    }
+    return true;
+  }
+  for (const button of phoneTools) {
+    button.addEventListener('click', () => {
+      const panel = button.dataset.phoneTool;
+      closePicker();
+      setPhonePanel(shell.dataset.phonePanel === panel ? '' : panel);
+      if (shell.dataset.phonePanel === 'events') revealEvent(eventButtons.get(currentEvent?.id));
+      if (shell.dataset.phonePanel === 'players') syncActor();
+    }, {signal});
+  }
+  stage.addEventListener('pointerdown', () => setPhonePanel(''), {signal});
 
   for (const [id, label] of cameras) {
     const button = document.createElement('button');
@@ -225,7 +258,10 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     button.setAttribute('aria-label',label);
     button.title = label;
     button.innerHTML = icon(id === 'follow' ? 'cube' : 'camera')+'<span>'+label.replace('High Behind','High')+'</span>';
-    button.addEventListener('click', () => selectCamera(id), {signal});
+    button.addEventListener('click', () => {
+      selectCamera(id);
+      setPhonePanel('', true);
+    }, {signal});
     $('.pitch-cameras').append(button);
     cameraButtons.set(id, button);
   }
@@ -241,7 +277,10 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     button.querySelector('strong').textContent = event.label;
     button.querySelector('small').textContent = teamName+' · #'+number;
     button.setAttribute('aria-label', event.label+', '+actorLabel(event.actor)+', '+timestamp(event.time));
-    button.addEventListener('click', () => playEvent(event), {signal});
+    button.addEventListener('click', () => {
+      playEvent(event);
+      setPhonePanel('', true);
+    }, {signal});
     $('.pitch-events-list').append(button);
     eventButtons.set(event.id, button);
     if (event.time > 0) {
@@ -313,6 +352,8 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     actorLabelEl.textContent = actorLabel(actor);
     actorLabelEl.hidden = angle !== 'follow';
     rosters.hidden = angle !== 'follow' || reviewElapsed !== null || jerseyButtons.size === 0;
+    phonePlayers.hidden = rosters.hidden;
+    if (rosters.hidden && shell.dataset.phonePanel === 'players') setPhonePanel('');
     for (const [id,button] of jerseyButtons) button.setAttribute('aria-pressed', String(id === actor));
     const active = jerseyButtons.get(actor);
     if (!rosters.hidden && active) revealInLane(active,active.parentElement,true);
@@ -344,7 +385,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
   $('[data-pick-confirm]').addEventListener('click', () => {
     if (!pendingActor) return;
     lockedActor = pendingActor;
-    closePicker(); syncActor(); draw(0);
+    closePicker(); syncActor(); setPhonePanel('', true); draw(0);
   }, {signal});
   lockButton.addEventListener('click', () => {
     closePicker();
@@ -449,6 +490,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
   }
   function togglePlay() {
     closePicker();
+    setPhonePanel('');
     if (!playing && seconds >= duration) {
       seekLive(0);
       if (angle === 'overhead') tacticalElapsed = 0;
@@ -513,12 +555,13 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     const rotated = getComputedStyle(room).getPropertyValue('--pitch-rotated').trim() === '1';
     const offset = rotated ? e.clientY - rect.top : e.clientX - rect.left;
     const extent = rotated ? rect.height : rect.width;
-    const inset = 6;
+    const inset = (parseFloat(getComputedStyle(track).getPropertyValue('--pitch-thumb-size')) || 12) / 2;
     seekLive((offset - inset) / Math.max(1, extent - 2 * inset) * duration);
   }
   seek.addEventListener('pointerdown', e => {
     if (e.button !== 0 || pointer !== null) return;
     e.preventDefault();
+    setPhonePanel('');
     seek.focus({preventScroll:true});
     pointer = e.pointerId;
     resumeAfterDrag = playing;
@@ -548,7 +591,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
       if (!popover.hidden) closePicker();
-      else if (!exitFullscreen()) onBack();
+      else if (!setPhonePanel('', true) && !exitFullscreen()) onBack();
       return;
     }
     if (e.code === 'Space' && !e.target.closest('button,input,select')) { e.preventDefault(); togglePlay(); }

@@ -1,4 +1,4 @@
-import { openPitchViewer } from "./pitch-viewer.js?v=48-pan";
+import { openPitchViewer } from "./pitch-viewer.js?v=50-phone-replay";
 
 const cube='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10v10M3 7l9 5 9-5"/></svg>';
 const backIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m14 5-7 7 7 7"/></svg>';
