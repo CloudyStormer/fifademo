@@ -109,7 +109,6 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
   const scene = new Scene();
   const camera = new PerspectiveCamera(35, 1, .02, 40);
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
   controls.maxPolarAngle = Math.PI * .495;
   controls.minDistance = .45;
   controls.maxDistance = 12;

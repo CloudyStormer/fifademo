@@ -52,11 +52,11 @@ function paintCompletion(signal) {
 
 export async function openPlayerModel(canvas, key, signal, onRender, options) {
   if (key === 'ply') {
-    const {openSplat} = await import('./splat.js?v=47-orbit-zoom');
+    const {openSplat} = await import('./splat.js?v=48-pan');
     throwIfAborted(signal);
     return openSplat(canvas, signal, onRender, options.onProgress, options);
   }
-  const {openMesh} = await import('./mesh.js?v=47-orbit-zoom');
+  const {openMesh} = await import('./mesh.js?v=48-pan');
   throwIfAborted(signal);
   return openMesh(canvas, key, signal, onRender, options);
 }
@@ -123,7 +123,8 @@ export function mountStage(screen, lifetime, initialAppearance = 'default') {
     hideGuide();guide.hidden=false;
     guideButton.setAttribute('aria-expanded','true');
     const steps=[['rotate','Drag to rotate','One finger or left mouse button'],
-      ['pinch','Pinch to zoom','Two fingers or scroll']];
+      ['pinch','Pinch to zoom','Two fingers or scroll'],
+      ['pan','Drag to pan','Two fingers or right mouse button']];
     let index=0;
     const paint=() => {
       const [key,title,copy]=steps[index];guide.dataset.gesture=key;

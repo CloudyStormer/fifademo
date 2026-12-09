@@ -62,32 +62,44 @@ function attachDepthAnnotations(B, scene, batch, depthIsReady) {
   };
 }
 
-function attachPinchZoom(canvas, camera, signal) {
+function attachTouchGesture(canvas, camera, signal) {
   const fingers = new Map();
-  let distance = 0, frame = 0;
-  const readDistance = () => {
-    if (fingers.size !== 2) return 0;
+  let previous, frame = 0;
+  const readPair = () => {
+    if (fingers.size !== 2) return;
     const [first, second] = fingers.values();
-    return Math.hypot(first.clientX-second.clientX, first.clientY-second.clientY);
+    return {
+      x: (first.clientX + second.clientX) / 2,
+      y: (first.clientY + second.clientY) / 2,
+      distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)
+    };
   };
   const reset = () => {
     cancelAnimationFrame(frame);
     frame = 0;
-    distance = readDistance();
+    previous = readPair();
   };
   const apply = () => {
     frame = 0;
-    const next = readDistance();
-    if (distance <= 1 || next <= 1) {
-      distance = next;
-      return;
+    const next = readPair();
+    if (!previous || !next) return;
+
+    // Compare the pair once per frame. Its centre pans and its spacing zooms.
+    const dx = next.x - previous.x, dy = next.y - previous.y;
+    if (Math.hypot(dx, dy) >= 1) {
+      camera.inertialPanningX -= dx / camera.panningSensibility;
+      camera.inertialPanningY += dy / camera.panningSensibility;
+      previous.x = next.x;
+      previous.y = next.y;
     }
-    // Use both current positions so moving the pair together does not zoom.
-    if (Math.abs(next-distance) < 2) return;
-    const radius = camera.radius*distance/next;
-    camera.inertialRadiusOffset = 0;
-    camera.radius = Math.max(camera.lowerRadiusLimit, Math.min(camera.upperRadiusLimit, radius));
-    distance = next;
+    if (previous.distance <= 1 || next.distance <= 1) {
+      previous.distance = next.distance;
+    } else if (Math.abs(next.distance - previous.distance) >= 2) {
+      const radius = camera.radius * previous.distance / next.distance;
+      camera.inertialRadiusOffset = 0;
+      camera.radius = Math.max(camera.lowerRadiusLimit, Math.min(camera.upperRadiusLimit, radius));
+      previous.distance = next.distance;
+    }
   };
   const events = {capture:true, signal};
   canvas.addEventListener('pointerdown', event => {
@@ -129,9 +141,9 @@ export async function openSplat(canvas,signal,onRender,onProgress,{presentation,
   camera.fov=baseFov;
   canvas.style.touchAction = 'none';
   camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
-  camera.panningSensibility = 0;
+  camera.panningSensibility = 1100;
   const pointers = camera.inputs.attached.pointers;
-  pointers.buttons = [0];
+  pointers.buttons = [0, 2];
   pointers.multiTouchPanAndZoom = false;
   pointers.multiTouchPanning = false;
   pointers.pinchZoom = false;
@@ -143,14 +155,14 @@ export async function openSplat(canvas,signal,onRender,onProgress,{presentation,
   camera.attachControl(canvas,true);
   camera.lowerRadiusLimit=.45;camera.upperRadiusLimit=12;camera.upperBetaLimit=Math.PI*.495;
   camera.wheelDeltaPercentage=.012;
-  attachPinchZoom(canvas, camera, signal);
+  attachTouchGesture(canvas, camera, signal);
   const mesh=new B.GaussianSplattingMesh('Player scan',null,scene);mesh.rotation.set(Math.PI,Math.PI,0);
   // Convert the legacy left-handed splat presentation into the same world as the FBX stage.
   mesh.scaling.x=-1;
   let homeDistance=3,observer,overlay,depthMesh,flight=0,dimensions;
   const lose=canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
   const stopFlight=()=>{cancelAnimationFrame(flight);flight=0;};
-  canvas.addEventListener('pointerdown',event=>{if (event.button === 0) stopFlight();},{signal});
+  canvas.addEventListener('pointerdown',event=>{if (event.button === 0 || event.button === 2) stopFlight();},{signal});
   canvas.addEventListener('wheel',stopFlight,{signal,passive:true});
   signal.addEventListener('abort',()=>{
     stopFlight();overlay?.dispose();engine.stopRenderLoop();observer?.disconnect();camera.detachControl();
@@ -230,7 +242,10 @@ export async function openSplat(canvas,signal,onRender,onProgress,{presentation,
     }
     depthMesh?.setEnabled(visible);
   }
-  const clearInertia=()=>{camera.inertialAlphaOffset=camera.inertialBetaOffset=camera.inertialRadiusOffset=0;};
+  const clearInertia=()=>{
+    camera.inertialAlphaOffset=camera.inertialBetaOffset=camera.inertialRadiusOffset=0;
+    camera.inertialPanningX=camera.inertialPanningY=0;
+  };
   const reset=()=>{stopFlight();clearInertia();camera.setTarget(new B.Vector3(0,dimensions.height*.48,0));camera.alpha=poster ? Math.atan2(1,.19) : Math.PI/2;camera.beta=Math.atan2(homeDistance,dimensions.height*.12);camera.radius=homeDistance;};
   const rotate=angle=>{stopFlight();clearInertia();camera.alpha-=angle;};
   const zoom=value=>{stopFlight();camera.radius=Math.max(.45,Math.min(12,homeDistance/value));camera.inertialRadiusOffset=0;};

@@ -241,7 +241,7 @@
     const {signal} = viewerSession;
     const screen = app.firstElementChild;
     const modelView = history.state?.modelView;
-    import('./poster.js?v=47-orbit-zoom').then(({mountPlayerPoster}) => {
+    import('./poster.js?v=48-pan').then(({mountPlayerPoster}) => {
       if (!signal.aborted) mountPlayerPoster(screen, signal, modelView);
     }).catch(() => {
       if (!signal.aborted) screen.querySelector('.poster-content').textContent = 'Could not open the player poster. Reload to retry.';
@@ -295,7 +295,7 @@
     const root=document.createElement('div');phone.append(root);
     const session=matchFlowSession=new AbortController();
     app.inert=true;
-    import('./replay.js?v=47-orbit-zoom').then(({mountMatchFlow})=>{
+    import('./replay.js?v=48-pan').then(({mountMatchFlow})=>{
       if(session.signal.aborted){root.remove();return;}
       matchFlowAPI=mountMatchFlow(root,{match,signal:session.signal,onViewChange:writeFlowLocation,onFullscreenChange:recordReplayFullscreen,onClose:()=>{
         writeFlowLocation('messi');

@@ -59,9 +59,9 @@
       </div>`+
       '<aside id="model-gesture-guide" class="gesture-guide" hidden aria-label="3D gesture guide">'+
       '<div class="gesture-demo" aria-hidden="true"><svg class="gesture-hand" viewBox="0 0 72 72"><path d="M27 36V17a4 4 0 0 1 8 0v17-6a4 4 0 0 1 8 0v7-5a4 4 0 0 1 8 0v8-3a4 4 0 0 1 8 0v14c0 11-7 17-17 17h-3c-6 0-9-3-12-7L15 43c-4-6 3-10 7-6l5 5"/><path class="second-finger" d="M43 30V18a4 4 0 0 0-8 0"/></svg><span class="gesture-direction">↔</span></div>'+
-      '<strong data-gesture-title>Drag to rotate</strong><p data-gesture-copy>One finger or left mouse button</p><div class="gesture-dots" aria-hidden="true"><i class="active"></i><i></i></div></aside></section>';
+      '<strong data-gesture-title>Drag to rotate</strong><p data-gesture-copy>One finger or left mouse button</p><div class="gesture-dots" aria-hidden="true"><i class="active"></i><i></i><i></i></div></aside></section>';
     const screen = host.firstElementChild;
-    import('./stage.js?v=47-orbit-zoom').then(({mountStage}) => {
+    import('./stage.js?v=48-pan').then(({mountStage}) => {
       if (!signal.aborted) mountStage(screen,signal,initialAppearance);
     }).catch(() => {
       if (signal.aborted) return;

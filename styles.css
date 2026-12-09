@@ -263,7 +263,7 @@ button.player-card:active{transform:scale(.97)}
 .gesture-hand{position:absolute;left:25px;width:52px;height:52px;fill:#243949;stroke:#f3d486;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:gesture-swipe 2s ease-in-out infinite}
 .second-finger{display:none}.gesture-direction{position:absolute;left:3px;right:0;top:12px;color:#8ec9cc99;font-size:30px;letter-spacing:40px;z-index:-1}
 .gesture-guide[data-gesture="pinch"] .gesture-hand{animation:gesture-pinch 2s ease-in-out infinite}
-.gesture-guide[data-gesture="pinch"] .second-finger{display:block}
+.gesture-guide:is([data-gesture="pinch"],[data-gesture="pan"]) .second-finger{display:block}
 .gesture-dots{display:flex;gap:5px;justify-content:center;margin-top:10px}.gesture-dots i{width:4px;height:4px;background:#7290a060;border-radius:3px}.gesture-dots i.active{width:16px;background:#f3d486}
 @keyframes gesture-swipe{0%,100%{transform:translateX(-11px) rotate(-7deg)}50%{transform:translateX(11px) rotate(7deg)}}
 @keyframes gesture-pinch{0%,100%{transform:scale(.83)}50%{transform:scale(1.08)}}
