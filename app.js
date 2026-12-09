@@ -98,7 +98,7 @@
   function renderSignIn(){
     app.innerHTML='<section class="screen signin-screen" aria-label="Sign in">' +
       '<div class="signin-panel"><button type="button" class="signin-return" data-action="welcome">Back to welcome</button><div class="signin-main"><form class="signin-form" novalidate><div class="signin-logo">'+img(ASSET+'login-fifa-blue.svg','','FIFA',134,44)+'</div><h1>Sign in</h1>'+
-      '<label class="sr-only" for="signin-email">Email</label><input id="signin-email" name="email" type="email" value="test@lenovo.com" placeholder="Email" autocomplete="email" required aria-describedby="signin-message">'+
+      '<label class="sr-only" for="signin-email">Email</label><input id="signin-email" name="email" type="email" value="test@fifa.org" placeholder="Email" autocomplete="email" required aria-describedby="signin-message">'+
       '<button type="button" class="signin-recovery" data-signin-help="recovery">Can’t access your account?</button><p class="signin-message" id="signin-message" role="status" hidden></p><div class="signin-next-row"><button type="submit" class="signin-next">Next</button></div>'+
       '<div class="signin-notice"><p>Welcome to the FIFA Azure Portal sign-in<br>page.</p><p>FIFA employees: Sign in with your fifa.org<br>email address and regular password.</p></div></form>'+
       '<button type="button" class="signin-options" data-signin-help="options">'+img(ASSET+'login-key.svg','','',26,26)+'<span>Sign-in options</span></button></div>'+
