@@ -109,7 +109,7 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
   const scene = new Scene();
   const camera = new PerspectiveCamera(35, 1, .02, 40);
   const controls = new OrbitControls(camera, canvas);
-  controls.screenSpacePanning = true;
+  controls.enablePan = false;
   controls.maxPolarAngle = Math.PI * .495;
   controls.minDistance = .45;
   controls.maxDistance = 12;
@@ -153,6 +153,7 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
   };
   const stopFlight = () => { cancelAnimationFrame(flight); flight = 0; };
   const rotate = angle => {
+    stopFlight();
     direction.copy(camera.position).sub(controls.target).applyAxisAngle(camera.up, angle);
     camera.position.copy(controls.target).add(direction);
     controls.update();
@@ -182,12 +183,6 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
       if(t<1)flight=requestAnimationFrame(tick);else flight=0;
     };
     flight=requestAnimationFrame(tick);
-  };
-  const pan = key => {
-    stopFlight();
-    const right = new Vector3().setFromMatrixColumn(camera.matrix,0).multiplyScalar((key==='ArrowLeft'?1:-1)*.04);
-    if(key==='ArrowUp'||key==='ArrowDown')right.set(0,key==='ArrowUp'?-.04:.04,0);
-    camera.position.add(right);controls.target.add(right);controls.update();draw();
   };
   controls.addEventListener('start',stopFlight);
   signal.addEventListener('abort', () => {
@@ -361,7 +356,7 @@ export async function openMesh(canvas, mode, signal, onRender, {appearance, onPr
   observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
-    reset, zoom, rotate, pan, setAppearance, setScaleView,
+    reset, zoom, rotate, setAppearance, setScaleView,
     updateMeasurement(next) {
       if (!signal.aborted && overlay?.update(next)) renderer.render(scene,camera);
     },

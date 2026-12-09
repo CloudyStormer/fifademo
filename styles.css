@@ -263,12 +263,10 @@ button.player-card:active{transform:scale(.97)}
 .gesture-hand{position:absolute;left:25px;width:52px;height:52px;fill:#243949;stroke:#f3d486;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:gesture-swipe 2s ease-in-out infinite}
 .second-finger{display:none}.gesture-direction{position:absolute;left:3px;right:0;top:12px;color:#8ec9cc99;font-size:30px;letter-spacing:40px;z-index:-1}
 .gesture-guide[data-gesture="pinch"] .gesture-hand{animation:gesture-pinch 2s ease-in-out infinite}
-.gesture-guide[data-gesture="pan"] .gesture-hand{animation:gesture-pan 2s ease-in-out infinite}
-.gesture-guide[data-gesture="pan"] .second-finger,.gesture-guide[data-gesture="pinch"] .second-finger{display:block}
+.gesture-guide[data-gesture="pinch"] .second-finger{display:block}
 .gesture-dots{display:flex;gap:5px;justify-content:center;margin-top:10px}.gesture-dots i{width:4px;height:4px;background:#7290a060;border-radius:3px}.gesture-dots i.active{width:16px;background:#f3d486}
 @keyframes gesture-swipe{0%,100%{transform:translateX(-11px) rotate(-7deg)}50%{transform:translateX(11px) rotate(7deg)}}
 @keyframes gesture-pinch{0%,100%{transform:scale(.83)}50%{transform:scale(1.08)}}
-@keyframes gesture-pan{0%,100%{transform:translate(-8px,4px)}50%{transform:translate(8px,-4px)}}
 @media(max-width:380px){.model-tabs{left:9px;right:9px;gap:2px}.model-tab{font-size:11px;gap:3px}.workflow-step{font-size:8px}.workflow-arrow{width:13px}.scale-summary{right:64px}}
 @media(max-height:650px){
   .model-screen{--model-stage-top:144px}

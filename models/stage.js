@@ -52,11 +52,11 @@ function paintCompletion(signal) {
 
 export async function openPlayerModel(canvas, key, signal, onRender, options) {
   if (key === 'ply') {
-    const {openSplat} = await import('./splat.js?v=38-selection');
+    const {openSplat} = await import('./splat.js?v=47-orbit-zoom');
     throwIfAborted(signal);
     return openSplat(canvas, signal, onRender, options.onProgress, options);
   }
-  const {openMesh} = await import('./mesh.js?v=37-mobile-fixes');
+  const {openMesh} = await import('./mesh.js?v=47-orbit-zoom');
   throwIfAborted(signal);
   return openMesh(canvas, key, signal, onRender, options);
 }
@@ -123,8 +123,7 @@ export function mountStage(screen, lifetime, initialAppearance = 'default') {
     hideGuide();guide.hidden=false;
     guideButton.setAttribute('aria-expanded','true');
     const steps=[['rotate','Drag to rotate','One finger or left mouse button'],
-      ['pinch','Pinch to zoom','Two fingers or scroll'],
-      ['pan','Drag with two fingers','Move the rotation centre']];
+      ['pinch','Pinch to zoom','Two fingers or scroll']];
     let index=0;
     const paint=() => {
       const [key,title,copy]=steps[index];guide.dataset.gesture=key;
@@ -240,7 +239,9 @@ export function mountStage(screen, lifetime, initialAppearance = 'default') {
   stage.addEventListener('keydown',e=>{
     if(e.key==='Home'){e.preventDefault();reset();}
     else if(['+','=','-'].includes(e.key)){e.preventDefault();hideGuide();viewer?.zoom(zoom*(e.key==='-'?1/1.15:1.15));}
-    else if(e.key.startsWith('Arrow')){e.preventDefault();hideGuide();viewer?.pan?.(e.key);}
+    else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();hideGuide();viewer?.rotate(e.key==='ArrowLeft'?-.15:.15);
+    }
   },events);
   select(buttons.findIndex(button=>button.getAttribute('aria-selected')==='true'), initialAppearance);
 }

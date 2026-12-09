@@ -1,5 +1,5 @@
 import { mountPosterArtwork, radarPoint } from './poster-art.js?v=44-poster-link';
-import { openPlayerModel } from './models/stage.js?v=38-selection';
+import { openPlayerModel } from './models/stage.js?v=47-orbit-zoom';
 
 import {throwIfAborted} from './models/loading.js?v=37-mobile-fixes';
 
@@ -285,7 +285,7 @@ export function mountPlayerPoster(screen, signal, modelView = {}) {
     loadSession?.abort();
     const session = loadSession = new AbortController();
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', modelLabel + '. Drag or use the arrow keys to rotate. Pinch to zoom and drag with two fingers to move.');
+    canvas.setAttribute('aria-label', modelLabel + '. Drag or use the left and right arrow keys to rotate. Pinch to zoom.');
     canvasSlot.replaceChildren(canvas);
     model.dataset.avatarState = 'loading';
     status.textContent = 'Loading ' + modelLabel + '…';

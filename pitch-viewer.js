@@ -565,7 +565,7 @@ export function openPitchViewer(parent, {onBack, onFullscreenChange}) {
 
   async function load() {
     try {
-      const {createReplayScene} = await import('./field-replay/engine.js?v=33-front');
+      const {createReplayScene} = await import('./field-replay/engine.js?v=47-orbit-zoom');
       if (signal.aborted) return;
       const ready = await createReplayScene(stage, {signal, reviewEvent:offside, onPlayerPick:offerPlayer, onFreeLockChange:syncActor, onProgress(fraction) {
         if (!Number.isFinite(fraction) || signal.aborted) return;
