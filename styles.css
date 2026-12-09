@@ -192,6 +192,10 @@ button.player-card:active{transform:scale(.97)}
   .preview-toolbar,.preview-caption{display:none}
   .phone{width:100%;max-width:440px;height:100vh;height:100dvh;min-height:0;margin:0 auto;border-radius:0;box-shadow:none}
 }
+/* Keep the compact shell in a narrow desktop window after page zoom-out. */
+body[data-narrow-preview]{padding:0;background:#0a0202;display:block;overflow:hidden}
+body[data-narrow-preview] :is(.preview-toolbar,.preview-caption){display:none}
+body[data-narrow-preview] .phone{width:100%;max-width:var(--preview-max-width,440px);height:100vh;height:100dvh;min-height:0;margin:0 auto;border-radius:0;box-shadow:none}
 @media(max-width:380px){
   .group-title{gap:12px;font-size:15px}
   .player-name{font-size:12px}

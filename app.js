@@ -367,7 +367,25 @@
     render();
   }
   window.addEventListener('popstate',function(){rememberScroll();closeSheet();readLocation();});
-  window.addEventListener('resize',function(){const track=document.getElementById('match-track');if(track)track.scrollTo({left:state.match*track.clientWidth,behavior:'instant'});});
+  const desktopPointer = matchMedia('(pointer: fine)');
+  function updatePreviewLayout(){
+    const {innerWidth,outerWidth}=window;
+    const fullscreen=document.fullscreenElement||document.webkitFullscreenElement;
+    // Chrome expands the CSS viewport on zoom-out, while the desktop window keeps its width.
+    const fit=desktopPointer.matches && window.top===window && !fullscreen
+      && outerWidth>0 && outerWidth<=520 && innerWidth>520;
+    document.body.toggleAttribute('data-narrow-preview',fit);
+    if(fit) document.body.style.setProperty('--preview-max-width',`${440*innerWidth/outerWidth}px`);
+    else document.body.style.removeProperty('--preview-max-width');
+  }
+  window.addEventListener('resize',function(){
+    updatePreviewLayout();
+    const track=document.getElementById('match-track');
+    if(track)track.scrollTo({left:state.match*track.clientWidth,behavior:'instant'});
+  });
+  document.addEventListener('fullscreenchange',updatePreviewLayout);
+  document.addEventListener('webkitfullscreenchange',updatePreviewLayout);
+  updatePreviewLayout();
   if(!location.hash)history.replaceState({route:'welcome'},'','#welcome');
   readLocation();
 })();
